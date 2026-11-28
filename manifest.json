@@ -1,0 +1,16 @@
+{
+  "name": "নিবন্ধন প্রস্তুতি",
+  "short_name": "নিবন্ধন প্রস্তুতি",
+  "description": "BCS আর শিক্ষক নিবন্ধনের বিগত প্রশ্ন ব্যাখ্যাসহ (লোকাল ডেমো)",
+  "lang": "bn",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f3f8",
+  "theme_color": "#1f2a7a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
