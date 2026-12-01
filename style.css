@@ -390,3 +390,6 @@ body.hub-mode .tabs { display: none; }
 .mockopts .btn small { display: block; margin: 2px 0 0 26px; font-weight: 400; opacity: .8; font-size: .82rem; }
 .mockopts .chips { margin-left: 4px; }
 .list .pick { scroll-margin-top: 84px; }
+.quiznav { gap: 8px; }
+.quiznav .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.quiznav .btn[disabled] { opacity: .4; }

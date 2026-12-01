@@ -675,10 +675,11 @@ function viewQuiz() {
     ${verdict}
     <div id="expbox">${answered && Session.revealed ? `<div class="exp"><h3>ব্যাখ্যা</h3>${expHTML(q)}</div>${relatedHTML(q)}` : ''}</div>
   </article>
-  <div class="sticky-actions">
-    ${!answered ? `<button class="btn" data-act="end">শেষ করুন</button>`
-      : !Session.revealed ? `<button class="btn primary" data-act="reveal">ব্যাখ্যা দেখুন</button>`
-        : `<button class="btn primary" data-act="next">${last ? 'ফলাফল দেখুন' : 'পরের প্রশ্ন'}</button>`}
+  <div class="sticky-actions quiznav">
+    <button class="btn" data-act="prev" ${Session.i === 0 ? 'disabled' : ''}>← আগের</button>
+    ${answered && !Session.revealed ? `<button class="btn primary" data-act="reveal">ব্যাখ্যা দেখুন</button>`
+      : `<button class="btn ${answered ? 'primary' : ''}" data-act="next">${last ? 'ফলাফল দেখুন' : answered ? 'পরের প্রশ্ন →' : 'স্কিপ →'}</button>`}
+    <button class="btn" data-act="end">শেষ করুন</button>
   </div>`;
 
   const v = $view();
@@ -691,7 +692,9 @@ function viewQuiz() {
   v.querySelector('[data-act="fav"]').onclick = (e) => { const on = Store.toggleFav(q.id); e.currentTarget.classList.toggle('on', on); };
   const act = (n, f) => { const b = v.querySelector(`[data-act="${n}"]`); if (b) b.onclick = f; };
   act('reveal', () => { Session.revealed = true; viewQuiz(); document.getElementById('expbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  act('next', () => { if (last) finishSession(); else { Session.i++; Session.revealed = false; viewQuiz(); window.scrollTo(0, 0); } });
+  const moveTo = (i) => { Session.i = i; Session.revealed = Session.ans[i] !== null; viewQuiz(); window.scrollTo(0, 0); };
+  act('prev', () => { if (Session.i > 0) moveTo(Session.i - 1); });
+  act('next', () => { if (last) finishSession(); else moveTo(Session.i + 1); });
   act('end', () => { if (confirm('প্র্যাকটিস এখানেই শেষ করবেন?')) finishSession(); });
 }
 
