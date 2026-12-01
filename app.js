@@ -696,7 +696,7 @@ function viewQuiz() {
 }
 
 /* ---------- মক টেস্ট ---------- */
-const mockSetup = { by: 'exam', b: 0, n: 100 };
+const mockSetup = { by: 'exam', b: 0, n: 100, mode: 'exam', s: null };
 function viewMockSetup() {
   const exams = Object.keys(BANK.exams).map(Number).sort((x, y) => y - x);
   $view().innerHTML = `
@@ -710,18 +710,38 @@ function viewMockSetup() {
   ${mockSetup.by === 'exam' ? `<h2>কোন বছরের প্রশ্নপত্র?</h2><div class="list">${exams.map((b) => {
     const e = BANK.exams[b];
     return `<button class="pick ${mockSetup.b === b ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)} <small class="muted">(${bn(e.date.slice(0, 4))})</small></span><small>${bn(e.count)}টি · ${bn(e.count * SEC_PER_Q / 60)} মিনিট</small></button>`;
-  }).join('')}</div>`
+  }).join('')}</div>
+  </section>
+  <section class="card">
+  <h2>${bcsLabel(mockSetup.b)}: কীভাবে দেবেন?</h2>
+  <div class="list">
+    <button class="pick ${mockSetup.mode === 'practice' ? 'on' : ''}" data-mode="practice"><span>পুরো প্রশ্নপত্র প্র্যাকটিস<br><small class="muted">একটা একটা প্রশ্ন, উত্তরের পর ব্যাখ্যা, তারপর পরের প্রশ্ন</small></span></button>
+    <button class="pick ${mockSetup.mode === 'subject' ? 'on' : ''}" data-mode="subject"><span>বিষয়ভিত্তিক প্র্যাকটিস<br><small class="muted">এই প্রশ্নপত্রের একটি বিষয় আলাদা করে</small></span></button>
+    <button class="pick ${mockSetup.mode === 'exam' ? 'on' : ''}" data-mode="exam"><span>পূর্ণ পরীক্ষা<br><small class="muted">সময় বাঁধা, ভুলে নম্বর কাটা, ব্যাখ্যা শেষে</small></span></button>
+  </div>
+  ${mockSetup.mode === 'subject' ? (() => {
+    const inExam = BANK.questions.filter((q) => q.b === mockSetup.b);
+    const subs = SUBJ_ORDER.filter((s) => inExam.some((q) => q.s === s));
+    if (!subs.includes(mockSetup.s)) mockSetup.s = subs[0];
+    return `<h2 style="margin-top:14px">কোন বিষয়?</h2><div class="chips">${subs.map((s) => `<button class="chip ${mockSetup.s === s ? 'on' : ''}" data-ms="${s}">${esc(SUBJ[s])} · ${bn(inExam.filter((q) => q.s === s).length)}টি</button>`).join('')}</div>`;
+  })() : ''}`
     : `<h2>কয়টি প্রশ্ন?</h2><div class="chips">${P.mockN.map((n) => `<button class="chip ${mockSetup.n === n ? 'on' : ''}" data-n="${n}">${bn(n)}টি · ${bn(n * SEC_PER_Q / 60)} মিনিট</button>`).join('')}</div>
        <p class="small muted" style="margin-top:10px">সব বিষয় থেকে, আগে আপনার না-দেখা প্রশ্ন।</p>`}
   </section>
-  <div class="sticky-actions"><button class="btn primary" data-act="start">পরীক্ষা শুরু করুন</button></div>`;
+  <div class="sticky-actions"><button class="btn primary" data-act="start">${mockSetup.by === 'exam' && mockSetup.mode !== 'exam' ? 'প্র্যাকটিস শুরু করুন' : 'পরীক্ষা শুরু করুন'}</button></div>`;
   const v = $view();
+  v.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { mockSetup.mode = b.dataset.mode; viewMockSetup(); }));
+  v.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => { mockSetup.s = b.dataset.ms; viewMockSetup(); }));
   v.querySelectorAll('[data-by]').forEach((b) => (b.onclick = () => { mockSetup.by = b.dataset.by; viewMockSetup(); }));
   v.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { mockSetup.b = +b.dataset.b; viewMockSetup(); }));
   v.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { mockSetup.n = +b.dataset.n; viewMockSetup(); }));
   v.querySelector('[data-act="start"]').onclick = () => {
     let qs, label;
-    if (mockSetup.by === 'exam') { qs = BANK.questions.filter((q) => q.b === mockSetup.b).sort((a, b) => a.n - b.n); label = `${bcsLabel(mockSetup.b)} প্রশ্নপত্র`; }
+    if (mockSetup.by === 'exam') {
+      qs = BANK.questions.filter((q) => q.b === mockSetup.b).sort((a, b) => a.n - b.n); label = `${bcsLabel(mockSetup.b)} প্রশ্নপত্র`;
+      if (mockSetup.mode === 'practice') { startPractice(qs, `${label} (প্র্যাকটিস)`); return; }
+      if (mockSetup.mode === 'subject') { startPractice(qs.filter((q) => q.s === mockSetup.s), `${bcsLabel(mockSetup.b)}: ${SUBJ[mockSetup.s]}`); return; }
+    }
     else {
       qs = pickQuestions(BANK.questions, mockSetup.n).qs;
       qs.sort((a, b) => SUBJ_ORDER.indexOf(a.s) - SUBJ_ORDER.indexOf(b.s));
@@ -740,7 +760,7 @@ function viewMockTest() {
   <div class="timer" id="timer"><span class="small">${esc(Session.label)}</span><b id="clock"></b></div>
   <section class="card">${qs.map((q, i) => `
     <div class="mq" id="mq${i}">
-      <div class="meta">${bn(i + 1)}. <span class="tag">${bcsLabel(q.b)}</span> ${esc(SUBJ[q.s])}</div>
+      <div class="spread"><div class="meta">${bn(i + 1)}. <span class="tag">${bcsLabel(q.b)}</span> ${esc(SUBJ[q.s])}</div><span class="qtools"><button class="star ${Store.isFav(q.id) ? 'on' : ''}" data-fav="${q.id}" aria-label="ফেভারিট" title="ফেভারিট করে রাখুন">${I('star')}</button></span></div>
       <div class="qtext">${fmt(q.q)}</div>${qImgHTML(q)}
       <div class="opts">${q.o.map((o, k) => `<button class="opt ${Session.ans[i] === k ? 'sel' : ''}" data-i="${i}" data-k="${k}"><span class="l">${LETTERS[k]}</span><span class="t">${fmt(o)}</span></button>`).join('')}</div>
     </div>`).join('')}
@@ -753,6 +773,7 @@ function viewMockTest() {
     v.querySelectorAll(`[data-i="${i}"]`).forEach((x) => x.classList.toggle('sel', Session.ans[i] === +x.dataset.k));
     document.getElementById('cnt').textContent = bn(Session.ans.filter((a) => a !== null).length);
   }));
+  bindFavButtons();
   v.querySelector('[data-act="submit"]').onclick = () => {
     const left = Session.ans.filter((a) => a === null).length;
     if (confirm(left ? `${bn(left)}টি প্রশ্ন উত্তর ছাড়া আছে। জমা দেবেন?` : 'জমা দেবেন?')) submitMock();
@@ -798,7 +819,8 @@ function viewResult() {
     const b = r.bySub[s];
     return `<tr><td>${esc(SUBJ[s])}</td><td class="num">${bn(b.c)}</td><td class="num">${bn(b.w)}</td><td class="num">${bn(b.s)}</td></tr>`;
   }).join('');
-  const reviewIdx = r.qs.map((q, i) => i).filter((i) => r.mode === 'mock' || (r.ans[i] !== null && r.ans[i] !== r.qs[i].a));
+  const reviewIdx = r.qs.map((q, i) => i).filter((i) => r.qs[i].a != null && r.ans[i] !== r.qs[i].a);
+  const nW = reviewIdx.filter((i) => r.ans[i] !== null).length, nS = reviewIdx.length - nW;
   const wrongIds = r.qs.filter((q, i) => r.ans[i] !== null && q.a != null && r.ans[i] !== q.a).map((q) => q.id);
   $view().innerHTML = `
   <section class="card score">
@@ -808,7 +830,7 @@ function viewResult() {
     <div class="grid2" style="grid-template-columns:repeat(3,1fr)">
       <div class="stat"><b style="color:var(--ok)">${bn(r.c)}</b><span>সঠিক</span></div>
       <div class="stat"><b style="color:var(--bad)">${bn(r.w)}</b><span>ভুল</span></div>
-      <div class="stat"><b>${bn(r.s)}</b><span>বাদ</span></div>
+      <div class="stat"><b>${bn(r.s)}</b><span>স্কিপ</span></div>
     </div>
     <p class="small" style="margin-top:10px">যেগুলোর উত্তর দিয়েছেন তার <b>${bn(pct(r.c, answered))}%</b> সঠিক।</p>
   </section>
@@ -825,10 +847,10 @@ function viewResult() {
   })()}
   ${r.mode === 'practice' ? moreFromTopicsHTML(r) : ''}
   <section class="card"><h2>বিষয়ভিত্তিক ফলাফল</h2>
-    <table><thead><tr><th>বিষয়</th><th class="num">সঠিক</th><th class="num">ভুল</th><th class="num">বাদ</th></tr></thead><tbody>${rows}</tbody></table>
+    <table><thead><tr><th>বিষয়</th><th class="num">সঠিক</th><th class="num">ভুল</th><th class="num">স্কিপ</th></tr></thead><tbody>${rows}</tbody></table>
   </section>
-  <section class="card"><h2>${r.mode === 'mock' ? 'সব প্রশ্নের ব্যাখ্যা' : 'যে প্রশ্নগুলো ভুল হয়েছে'}</h2>
-    ${reviewIdx.length ? reviewIdx.map((i) => reviewItem(r.qs[i], r.ans[i])).join('') : '<p class="empty">কোনো ভুল নেই, চমৎকার!</p>'}
+  <section class="card"><h2>ভুল ও স্কিপ করা প্রশ্ন</h2>
+    ${reviewIdx.length ? `<p class="small muted">ভুল ${bn(nW)}টি · স্কিপ ${bn(nS)}টি। যে প্রশ্নে চাপবেন, শুধু সেটির অপশন আর ব্যাখ্যা খুলবে।${nS ? ' স্কিপ করা প্রশ্ন “আমার খাতা”-য় চলে গেছে।' : ''}</p>` + reviewIdx.map((i) => reviewItem(r.qs[i], r.ans[i])).join('') : '<p class="empty">কোনো ভুল বা স্কিপ নেই, চমৎকার!</p>'}
   </section>`;
   const b = $view().querySelector('[data-act="redo"]');
   if (b) b.onclick = () => startPractice(wrongIds.map((id) => BY_ID[id]), 'ভুলগুলো আবার');
