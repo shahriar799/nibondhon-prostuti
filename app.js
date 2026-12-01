@@ -636,7 +636,7 @@ const Session = { mode: null, qs: [], i: 0, ans: [], label: '', recycled: 0, rev
 
 function startPractice(qs, label, recycled = 0) {
   if (!qs.length) { alert('এই অংশে কোনো প্রশ্ন নেই।'); return; }
-  Object.assign(Session, { mode: 'practice', qs, i: 0, ans: new Array(qs.length).fill(null), label, recycled, revealed: false, start: Date.now() });
+  Object.assign(Session, { mode: 'practice', qs, i: 0, maxI: 0, ans: new Array(qs.length).fill(null), label, recycled, revealed: false, skippedLast: false, start: Date.now() });
   go('quiz');
 }
 function startWrongPractice() {
@@ -692,9 +692,12 @@ function viewQuiz() {
   v.querySelector('[data-act="fav"]').onclick = (e) => { const on = Store.toggleFav(q.id); e.currentTarget.classList.toggle('on', on); };
   const act = (n, f) => { const b = v.querySelector(`[data-act="${n}"]`); if (b) b.onclick = f; };
   act('reveal', () => { Session.revealed = true; viewQuiz(); document.getElementById('expbox').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
-  const moveTo = (i) => { Session.i = i; Session.revealed = Session.ans[i] !== null; viewQuiz(); window.scrollTo(0, 0); };
+  const moveTo = (i) => { Session.i = i; Session.maxI = Math.max(Session.maxI || 0, i); Session.revealed = Session.ans[i] !== null; viewQuiz(); window.scrollTo(0, 0); };
   act('prev', () => { if (Session.i > 0) moveTo(Session.i - 1); });
-  act('next', () => { if (last) finishSession(); else moveTo(Session.i + 1); });
+  act('next', () => {
+    if (!answered && q.a != null) { Store.skip(q.id); Store.save(); }
+    if (last) { Session.skippedLast = !answered; finishSession(); } else moveTo(Session.i + 1);
+  });
   act('end', () => { if (confirm('প্র্যাকটিস এখানেই শেষ করবেন?')) finishSession(); });
 }
 
@@ -804,7 +807,12 @@ function submitMock() {
 let lastResult = null;
 function finishSession() {
   stopMockTimer();
-  const { qs, ans, mode, label } = Session;
+  let { qs, ans, mode, label } = Session;
+  if (mode === 'practice') {  // দেখা হয়নি এমন শেষের প্রশ্নগুলো বাদ, শুধু দেখা অংশের ফলাফল
+    let n = Math.max(Session.maxI || 0, Session.i) + 1;
+    if (ans[n - 1] === null && Session.i === n - 1 && n > 1 && !Session.skippedLast) n--;  // যেটায় থেমে "শেষ করুন" চাপলেন, সেটা উত্তর ছাড়া হলে গোনা নয়
+    qs = qs.slice(0, n); ans = ans.slice(0, n);
+  }
   let c = 0, w = 0, s = 0; const bySub = {};
   qs.forEach((q, i) => {
     const k = ans[i], b = bySub[q.s] || (bySub[q.s] = { c: 0, w: 0, s: 0 });
