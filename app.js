@@ -696,59 +696,63 @@ function viewQuiz() {
 }
 
 /* ---------- মক টেস্ট ---------- */
-const mockSetup = { by: 'exam', b: 0, n: 100, mode: 'exam', s: null };
+const mockSetup = { by: 'exam', b: 0, n: 100, open: null, subOpen: false };
+function examQs(b) { return BANK.questions.filter((q) => q.b === b).sort((x, y) => x.n - y.n); }
+function startExamMock(qs, label) {
+  Object.assign(Session, { mode: 'mock', qs, i: 0, ans: new Array(qs.length).fill(null), label, recycled: 0, start: Date.now(), limit: qs.length * SEC_PER_Q });
+  go('mocktest');
+}
 function viewMockSetup() {
   const exams = Object.keys(BANK.exams).map(Number).sort((x, y) => y - x);
+  const panel = (b) => {
+    const qs = examQs(b), e = BANK.exams[b];
+    const subs = SUBJ_ORDER.filter((s) => qs.some((q) => q.s === s));
+    return `<div class="mockopts">
+      <button class="btn block" data-go="practice">${I('pen')}পুরো প্রশ্নপত্র প্র্যাকটিস করুন<small>একটা একটা প্রশ্ন, উত্তরের পর ব্যাখ্যা</small></button>
+      <button class="btn block ${mockSetup.subOpen ? 'on' : ''}" data-go="subject">${I('book')}বিষয়ভিত্তিক প্র্যাকটিস করুন<small>এই প্রশ্নপত্রের একটি বিষয় আলাদা করে</small></button>
+      ${mockSetup.subOpen ? `<div class="chips" style="margin:2px 0 6px">${subs.map((s) => `<button class="chip" data-sub="${s}">${esc(SUBJ[s])} · ${bn(qs.filter((q) => q.s === s).length)}টি</button>`).join('')}</div>` : ''}
+      <button class="btn primary block" data-go="exam">${I('clock')}পরীক্ষা দিন<small>${bn(e.count * SEC_PER_Q / 60)} মিনিট, প্রতি ভুলে ${bn(NEG_MARK)} কাটা</small></button>
+    </div>`;
+  };
   $view().innerHTML = `
   <h1>মক টেস্ট</h1>
-  <p class="muted small">আসল পরীক্ষার মতো: সময় বাঁধা, প্রতি ভুলে <b>${bn(NEG_MARK)} নম্বর কাটা</b>, আর ব্যাখ্যা দেখাবে পরীক্ষা শেষে।</p>
+  <p class="muted small">যে নিবন্ধনে চাপবেন, তার নিচে তিনটি অপশন আসবে: পুরো প্রশ্নপত্র প্র্যাকটিস, বিষয়ভিত্তিক প্র্যাকটিস, অথবা আসল পরীক্ষার মতো সময় বেঁধে পরীক্ষা।</p>
   <div class="seg">
     <button data-by="exam" class="${mockSetup.by === 'exam' ? 'on' : ''}">পূর্ণ প্রশ্নপত্র</button>
     <button data-by="mixed" class="${mockSetup.by === 'mixed' ? 'on' : ''}">মিশ্র মডেল টেস্ট</button>
   </div>
   <section class="card">
-  ${mockSetup.by === 'exam' ? `<h2>কোন বছরের প্রশ্নপত্র?</h2><div class="list">${exams.map((b) => {
-    const e = BANK.exams[b];
-    return `<button class="pick ${mockSetup.b === b ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)} <small class="muted">(${bn(e.date.slice(0, 4))})</small></span><small>${bn(e.count)}টি · ${bn(e.count * SEC_PER_Q / 60)} মিনিট</small></button>`;
-  }).join('')}</div>
-  </section>
-  <section class="card">
-  <h2>${bcsLabel(mockSetup.b)}: কীভাবে দেবেন?</h2>
-  <div class="list">
-    <button class="pick ${mockSetup.mode === 'practice' ? 'on' : ''}" data-mode="practice"><span>পুরো প্রশ্নপত্র প্র্যাকটিস<br><small class="muted">একটা একটা প্রশ্ন, উত্তরের পর ব্যাখ্যা, তারপর পরের প্রশ্ন</small></span></button>
-    <button class="pick ${mockSetup.mode === 'subject' ? 'on' : ''}" data-mode="subject"><span>বিষয়ভিত্তিক প্র্যাকটিস<br><small class="muted">এই প্রশ্নপত্রের একটি বিষয় আলাদা করে</small></span></button>
-    <button class="pick ${mockSetup.mode === 'exam' ? 'on' : ''}" data-mode="exam"><span>পূর্ণ পরীক্ষা<br><small class="muted">সময় বাঁধা, ভুলে নম্বর কাটা, ব্যাখ্যা শেষে</small></span></button>
-  </div>
-  ${mockSetup.mode === 'subject' ? (() => {
-    const inExam = BANK.questions.filter((q) => q.b === mockSetup.b);
-    const subs = SUBJ_ORDER.filter((s) => inExam.some((q) => q.s === s));
-    if (!subs.includes(mockSetup.s)) mockSetup.s = subs[0];
-    return `<h2 style="margin-top:14px">কোন বিষয়?</h2><div class="chips">${subs.map((s) => `<button class="chip ${mockSetup.s === s ? 'on' : ''}" data-ms="${s}">${esc(SUBJ[s])} · ${bn(inExam.filter((q) => q.s === s).length)}টি</button>`).join('')}</div>`;
-  })() : ''}`
+  ${mockSetup.by === 'exam' ? `<h2>কোন নিবন্ধন?</h2><div class="list">${exams.map((b) => {
+    const e = BANK.exams[b], open = mockSetup.open === b;
+    return `<button class="pick ${open ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)} <small class="muted">(${bn(e.date.slice(0, 4))})</small></span><small>${bn(e.count)}টি প্রশ্ন ${open ? '▴' : '▾'}</small></button>${open ? panel(b) : ''}`;
+  }).join('')}</div>`
     : `<h2>কয়টি প্রশ্ন?</h2><div class="chips">${P.mockN.map((n) => `<button class="chip ${mockSetup.n === n ? 'on' : ''}" data-n="${n}">${bn(n)}টি · ${bn(n * SEC_PER_Q / 60)} মিনিট</button>`).join('')}</div>
        <p class="small muted" style="margin-top:10px">সব বিষয় থেকে, আগে আপনার না-দেখা প্রশ্ন।</p>`}
   </section>
-  <div class="sticky-actions"><button class="btn primary" data-act="start">${mockSetup.by === 'exam' && mockSetup.mode !== 'exam' ? 'প্র্যাকটিস শুরু করুন' : 'পরীক্ষা শুরু করুন'}</button></div>`;
+  ${mockSetup.by === 'mixed' ? `<div class="sticky-actions"><button class="btn primary" data-act="start">পরীক্ষা শুরু করুন</button></div>` : ''}`;
   const v = $view();
-  v.querySelectorAll('[data-mode]').forEach((b) => (b.onclick = () => { mockSetup.mode = b.dataset.mode; viewMockSetup(); }));
-  v.querySelectorAll('[data-ms]').forEach((b) => (b.onclick = () => { mockSetup.s = b.dataset.ms; viewMockSetup(); }));
   v.querySelectorAll('[data-by]').forEach((b) => (b.onclick = () => { mockSetup.by = b.dataset.by; viewMockSetup(); }));
-  v.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { mockSetup.b = +b.dataset.b; viewMockSetup(); }));
+  v.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => {
+    const x = +b.dataset.b; mockSetup.open = mockSetup.open === x ? null : x; mockSetup.subOpen = false; mockSetup.b = x;
+    viewMockSetup();
+    const el = $view().querySelector(`[data-b="${x}"]`); if (el && mockSetup.open) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }));
   v.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { mockSetup.n = +b.dataset.n; viewMockSetup(); }));
-  v.querySelector('[data-act="start"]').onclick = () => {
-    let qs, label;
-    if (mockSetup.by === 'exam') {
-      qs = BANK.questions.filter((q) => q.b === mockSetup.b).sort((a, b) => a.n - b.n); label = `${bcsLabel(mockSetup.b)} প্রশ্নপত্র`;
-      if (mockSetup.mode === 'practice') { startPractice(qs, `${label} (প্র্যাকটিস)`); return; }
-      if (mockSetup.mode === 'subject') { startPractice(qs.filter((q) => q.s === mockSetup.s), `${bcsLabel(mockSetup.b)}: ${SUBJ[mockSetup.s]}`); return; }
-    }
-    else {
-      qs = pickQuestions(BANK.questions, mockSetup.n).qs;
-      qs.sort((a, b) => SUBJ_ORDER.indexOf(a.s) - SUBJ_ORDER.indexOf(b.s));
-      label = `মিশ্র মডেল টেস্ট (${bn(qs.length)})`;
-    }
-    Object.assign(Session, { mode: 'mock', qs, i: 0, ans: new Array(qs.length).fill(null), label, recycled: 0, start: Date.now(), limit: qs.length * SEC_PER_Q });
-    go('mocktest');
+  const ob = mockSetup.open, lab = ob ? bcsLabel(ob) : '';
+  v.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => {
+    const qs = examQs(ob);
+    if (b.dataset.go === 'practice') startPractice(qs, `${lab} প্রশ্নপত্র (প্র্যাকটিস)`);
+    else if (b.dataset.go === 'exam') startExamMock(qs, `${lab} প্রশ্নপত্র`);
+    else { mockSetup.subOpen = !mockSetup.subOpen; viewMockSetup(); }
+  }));
+  v.querySelectorAll('[data-sub]').forEach((b) => (b.onclick = () => {
+    const s = b.dataset.sub; startPractice(examQs(ob).filter((q) => q.s === s), `${lab}: ${SUBJ[s]}`);
+  }));
+  const st = v.querySelector('[data-act="start"]');
+  if (st) st.onclick = () => {
+    const qs = pickQuestions(BANK.questions, mockSetup.n).qs;
+    qs.sort((a, b) => SUBJ_ORDER.indexOf(a.s) - SUBJ_ORDER.indexOf(b.s));
+    startExamMock(qs, `মিশ্র মডেল টেস্ট (${bn(qs.length)})`);
   };
 }
 

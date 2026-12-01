@@ -382,3 +382,11 @@ body.hub-mode .tabs { display: none; }
 .mc2 .mv { font-size: 1.05rem; line-height: 1.7; margin: 2px 0 12px; }
 .mc2.again { border-color: var(--bad); }
 .card.plat .row .btn { justify-content: center; }
+
+/* মক টেস্ট: নিবন্ধনে চাপলে নিচে তিন অপশন */
+.mockopts { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 12px; padding: 10px; border: 1px solid var(--accent); border-radius: 14px; background: var(--accent-soft); }
+.mockopts .btn { display: block; text-align: left; border-radius: 12px; padding: 10px 14px; line-height: 1.35; }
+.mockopts .btn svg { vertical-align: -3px; margin-right: 6px; }
+.mockopts .btn small { display: block; margin: 2px 0 0 26px; font-weight: 400; opacity: .8; font-size: .82rem; }
+.mockopts .chips { margin-left: 4px; }
+.list .pick { scroll-margin-top: 84px; }
