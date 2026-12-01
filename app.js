@@ -879,7 +879,7 @@ function moreFromTopicsHTML(r) {
     <p class="small muted">প্র্যাকটিস শেষ, তাই এখন উত্তরসহ পড়ুন। কোন টপিক থেকে কোন প্রশ্ন বারবার আসে, তার প্রমাণ।</p>${blocks}</section>` : '';
 }
 function reviewItem(q, chosen) {
-  const state = chosen === undefined ? '' : chosen === null ? '<span class="muted">উত্তর দেননি</span>'
+  const state = chosen === undefined ? '' : chosen === null ? '<span class="muted">স্কিপ করেছেন</span>'
     : q.a == null ? '<span class="muted">কোনো অপশন সঠিক নয়</span>'
       : chosen === q.a ? '<span class="pct ok">সঠিক</span>' : `<span class="pct bad">আপনার উত্তর: (${LETTERS[chosen]}) ${fmt(q.o[chosen])}</span>`;
   const fav = Store.isFav(q.id);
