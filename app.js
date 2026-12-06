@@ -346,8 +346,11 @@ function viewHome() {
   const att = Store.data.attempts, total = BANK.questions.length;
   const ids = Object.keys(att), seen = ids.filter(seenNow).length, round = Store.data.round;
   let c = 0, w = 0; ids.forEach((id) => { c += att[id].c; w += att[id].w; });
-  const { weak, strong } = topicStats();
-  const zone = (arr, cls) => arr.slice(0, 4).map((m) => `<div class="zone"><span>${esc(m.t)}<small class="muted">${esc(SUBJ[m.s])}</small></span><span class="pct ${cls}">${bn(pct(m.c, m.n))}%</span></div>`).join('');
+  // উইক/স্ট্রং জোন বাদ (৬ ডিসে ২০২৬, ইউজারের কথায়: একই জিনিস দুবার আসত)। শুধু "টপিক অনুযায়ী সামর্থ্য": এখানে বিষয়ভিত্তিক সারাংশ, ভেতরে সব টপিক
+  const subjAbl = SUBJ_ORDER.map((s) => {
+    let n = 0, k = 0; BANK.questions.forEach((q) => { if (q.s === s && att[q.id]) { n += att[q.id].c + att[q.id].w; k += att[q.id].c; } });
+    return `<div class="zone"><span>${esc(SUBJ[s])}</span>${n ? `<span class="pct ${cls(k / n)}">${bn(pct(k, n))}%</span>` : '<span class="muted small">এখনো দেননি</span>'}</div>`;
+  }).join('');
   $view().innerHTML = `
   <section class="card hero">
     <p class="hi">আসসালামু আলাইকুম</p>
@@ -366,16 +369,13 @@ function viewHome() {
   ${pieHTML()}
   ${reviewCardHTML()}
   <section class="card">
-    <h2>উইক জোন (Weak Zone)</h2>
-    ${weak.length ? zone(weak, 'bad') + `<a class="btn block" style="margin-top:12px" href="#/guide">${I('archive')}দুর্বল টপিকের বিগত প্রশ্ন সংকলন</a>` : `<p class="muted small">একটা টপিকে অন্তত ${bn(MIN_TRY)}টি প্রশ্নের উত্তর দিলে এখানে দেখাবে কোথায় আপনি দুর্বল।</p>`}
+    <h2>টপিক অনুযায়ী আমার সামর্থ্য</h2>
+    <p class="muted small" style="margin-top:-4px">বিষয় ধরে আপনার সঠিকের হার; ভেতরে প্রতিটা টপিকের হিসাব, দুর্বলগুলো ওপরে।</p>
+    ${subjAbl}
+    <a class="btn primary block" style="margin-top:12px" href="#/ability">${I('table')}সব টপিকের সামর্থ্য দেখুন</a>
+    <a class="btn block" style="margin-top:8px" href="#/guide">${I('archive')}দুর্বল টপিকের বিগত প্রশ্ন সংকলন</a>
   </section>
-  <section class="card">
-    <h2>স্ট্রং জোন (Strong Zone)</h2>
-    ${strong.length ? zone(strong, 'ok') : '<p class="muted small">এখনো যথেষ্ট তথ্য নেই।</p>'}
-  </section>
-  <a class="btn block" href="#/ability" style="margin:-8px 0 24px">${I('table')}টপিক অনুযায়ী আমার সামর্থ্য (সব টপিক)</a>
   ${notesSoonHTML()}
-  ${installHTML()}
   ${makerHTML()}
   <p class="small muted" style="text-align:center"><a href="#/about">${BRAND} সম্পর্কে</a></p>`;
   bindReview();
@@ -561,7 +561,7 @@ function viewMemo() {
 }
 
 /* ---------- প্র্যাকটিস সেটআপ ---------- */
-const setup = { by: 'subject', s: SUBJ_ORDER[0], t: null, b: 0, n: 10 };
+const setup = { by: 'subject', s: SUBJ_ORDER[0], t: null, b: 0, n: 10, open: null, subOpen: false };
 function poolFor(cfg) {
   const Q = BANK.questions;
   if (cfg.by === 'subject') return Q.filter((q) => q.s === cfg.s);
@@ -584,7 +584,15 @@ function viewPracticeSetup() {
   const topicPicks = topics.map(({ t, pool }) => `<button class="pick ${setup.t === t ? 'on' : ''}" data-t="${esc(t)}"><span>${esc(t)}</span><small>${bn(seenCount(pool))}/${bn(pool.length)}</small></button>`).join('');
   const examPicks = Object.keys(BANK.exams).map((b) => +b).sort((x, y) => y - x).map((b) => {
     const pool = Q.filter((q) => q.b === b);
-    return `<button class="pick ${setup.b === b ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)} <small class="muted">(${bn(BANK.exams[b].date.slice(0, 4))})</small></span><small>${bn(seenCount(pool))}/${bn(pool.length)}</small></button>`;
+    const open = setup.open === b;
+    // বছরে চাপলে মক টেস্টের মতো নিচে দুটি অপশন (এখানে "পরীক্ষা দিন" নেই)
+    const subs = SUBJ_ORDER.filter((s) => pool.some((q) => q.s === s));
+    const panel = open ? `<div class="mockopts">
+      <button class="btn block" data-yr="full">${I('pen')}পুরো প্রশ্নপত্র প্র্যাকটিস করুন<small>একটা একটা প্রশ্ন, উত্তরের পর ব্যাখ্যা</small></button>
+      <button class="btn block ${setup.subOpen ? 'on' : ''}" data-yr="subject">${I('book')}বিষয়ভিত্তিক প্র্যাকটিস করুন<small>এই প্রশ্নপত্রের একটি বিষয় আলাদা করে</small></button>
+      ${setup.subOpen ? `<div class="chips" style="margin:2px 0 6px">${subs.map((s) => `<button class="chip" data-yrsub="${s}">${esc(SUBJ[s])} · ${bn(pool.filter((q) => q.s === s).length)}টি</button>`).join('')}</div>` : ''}
+    </div>` : '';
+    return `<button class="pick ${open ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)} <small class="muted">(${bn(BANK.exams[b].date.slice(0, 4))})</small></span><small>${bn(seenCount(pool))}/${bn(pool.length)} ${open ? '▴' : '▾'}</small></button>${panel}`;
   }).join('');
 
   const pool = poolFor(setup), seen = seenCount(pool);
@@ -596,7 +604,7 @@ function viewPracticeSetup() {
     <button data-by="topic" class="${setup.by === 'topic' ? 'on' : ''}">টপিকভিত্তিক</button>
     <button data-by="exam" class="${setup.by === 'exam' ? 'on' : ''}">বছরভিত্তিক</button>
   </div>
-  ${setup.by === 'exam' ? `<section class="card"><h2>কোন পরীক্ষা?</h2><div class="list">${examPicks}</div></section>`
+  ${setup.by === 'exam' ? `<section class="card"><h2>কোন পরীক্ষা?</h2><p class="small muted" style="margin:-4px 0 10px">যে বছরে চাপবেন, তার নিচে দুটি অপশন আসবে: পুরো প্রশ্নপত্র, অথবা বিষয়ভিত্তিক।</p><div class="list">${examPicks}</div></section>`
     : setup.by === 'topic' ? `
   <section class="card">
     <h3 class="muted" style="font-weight:500">১. বিষয় বেছে নিন</h3>
@@ -609,12 +617,12 @@ function viewPracticeSetup() {
     <div class="list">${topicPicks}</div>
   </section>`
     : `<section class="card"><h2>বিষয়</h2><div class="list">${subjPicks}</div></section>`}
-  <section class="card">
+  ${setup.by === 'exam' ? '' : `<section class="card">
     <h2>কয়টি প্রশ্ন?</h2>
     <div class="chips">${P.practiceN.map((n) => `<button class="chip ${setup.n === n ? 'on' : ''}" data-n="${n}">${bn(n)}টি</button>`).join('')}</div>
     <p class="small muted" style="margin-top:10px">এই অংশে নতুন প্রশ্ন বাকি: <b>${bn(pool.length - seen)}টি</b>${pool.length - seen < setup.n ? ' — বাকিগুলো আসবে আপনার আগের ভুল প্রশ্ন থেকে।' : ''}</p>
   </section>
-  <div class="sticky-actions"><button class="btn primary" data-act="start">শুরু করুন</button></div>`;
+  <div class="sticky-actions"><button class="btn primary" data-act="start">শুরু করুন</button></div>`}`;
 
   const v = $view();
   const onChip = v.querySelector('#subjrow .chip.on');  // বাছাই করা বিষয় চোখের সামনে রাখো
@@ -622,9 +630,22 @@ function viewPracticeSetup() {
   v.querySelectorAll('[data-by]').forEach((b) => (b.onclick = () => { setup.by = b.dataset.by; viewPracticeSetup(); }));
   v.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { setup.s = b.dataset.s; setup.t = null; viewPracticeSetup(); }));
   v.querySelectorAll('[data-t]').forEach((b) => (b.onclick = () => { setup.t = b.dataset.t; viewPracticeSetup(); }));
-  v.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => { setup.b = +b.dataset.b; viewPracticeSetup(); }));
+  v.querySelectorAll('[data-b]').forEach((b) => (b.onclick = () => {
+    const x = +b.dataset.b; setup.b = x; setup.open = setup.open === x ? null : x; setup.subOpen = false;
+    viewPracticeSetup();
+    const el = $view().querySelector(`[data-b="${x}"]`); if (el && setup.open) el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }));
+  const yqs = () => examQs(setup.open), ylab = () => bcsLabel(setup.open);
+  v.querySelectorAll('[data-yr]').forEach((b) => (b.onclick = () => {
+    if (b.dataset.yr === 'full') startPractice(yqs(), `${ylab()} প্রশ্নপত্র (প্র্যাকটিস)`);
+    else { setup.subOpen = !setup.subOpen; viewPracticeSetup(); }
+  }));
+  v.querySelectorAll('[data-yrsub]').forEach((b) => (b.onclick = () => {
+    const s = b.dataset.yrsub; startPractice(yqs().filter((q) => q.s === s), `${ylab()}: ${SUBJ[s]}`);
+  }));
   v.querySelectorAll('[data-n]').forEach((b) => (b.onclick = () => { setup.n = +b.dataset.n; viewPracticeSetup(); }));
-  v.querySelector('[data-act="start"]').onclick = () => {
+  const stBtn = v.querySelector('[data-act="start"]');
+  if (stBtn) stBtn.onclick = () => {
     const { qs, recycled } = pickQuestions(poolFor(setup), setup.n);
     const label = setup.by === 'exam' ? bcsLabel(setup.b) : setup.by === 'topic' ? setup.t : SUBJ[setup.s];
     startPractice(qs, label, recycled);
@@ -1017,7 +1038,7 @@ function resetHTML() {
     <h2>নতুন করে শুরু</h2>
     <p class="small muted">এই রাউন্ডে ${bn(seen)}/${bn(BANK.questions.length)}টি প্রশ্ন দেখা হয়েছে (রাউন্ড ${bn(Store.data.round)})।</p>
     <button class="btn block" data-act="round" style="margin-top:8px">নতুন রাউন্ড শুরু করুন</button>
-    <p class="small muted" style="margin:6px 0 12px">সব প্রশ্ন আবার “নতুন” হিসেবে আসবে। উইক জোন, বক্সের প্রশ্ন, ফেভারিট আর ইতিহাস থেকে যাবে।</p>
+    <p class="small muted" style="margin:6px 0 12px">সব প্রশ্ন আবার “নতুন” হিসেবে আসবে। টপিকের সামর্থ্যের হিসাব, বক্সের প্রশ্ন, ফেভারিট আর ইতিহাস থেকে যাবে।</p>
     <button class="btn block danger" data-act="wipe">সব মুছে ফেলুন</button>
     <p class="small muted" style="margin-top:6px">উত্তর, ভুল, বক্স, ফেভারিট, ইতিহাস সব মুছে শূন্য থেকে শুরু। এটা আর ফেরানো যাবে না।</p>
   </section>`;
@@ -1026,7 +1047,7 @@ function bindReset() {
   const v = $view();
   const r = v.querySelector('[data-act="round"]');
   if (r) r.onclick = () => {
-    if (!confirm(`রাউন্ড ${bn(Store.data.round + 1)} শুরু হবে: সব প্রশ্ন আবার নতুন হিসেবে আসবে। আপনার উইক জোন, বক্সের প্রশ্ন, ফেভারিট আর ইতিহাস থাকবে। শুরু করবেন?`)) return;
+    if (!confirm(`রাউন্ড ${bn(Store.data.round + 1)} শুরু হবে: সব প্রশ্ন আবার নতুন হিসেবে আসবে। আপনার টপিকের সামর্থ্যের হিসাব, বক্সের প্রশ্ন, ফেভারিট আর ইতিহাস থাকবে। শুরু করবেন?`)) return;
     Store.data.round++; Store.data.roundStart = Date.now(); Store.save(); go('');
   };
   const w = v.querySelector('[data-act="wipe"]');
@@ -1434,13 +1455,19 @@ async function boot() {
 }
 function registerSW() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    // নতুন ভার্সন এলে একবার রিলোড, যাতে পুরনো কোড না চলে (পরীক্ষার মাঝখানে হলে পরে)
+    // নতুন ভার্সন এলে আর নিজে থেকে রিলোড হয় না (আগে এতে অ্যাপ হঠাৎ "বের করে দিত")।
+    // শুধু নিচে ছোট একটা নোটিস; পরেরবার অ্যাপ খুললে নতুন ভার্সন এমনিতেই চলে।
     const hadOld = !!navigator.serviceWorker.controller;
-    let reloaded = false;
+    let shown = false;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (!hadOld || reloaded) return;
-      reloaded = true;
-      if (Session.mode) window.__updateReady = true; else location.reload();
+      if (!hadOld || shown) return;
+      shown = true;
+      const n = document.createElement('div');
+      n.className = 'upd-note';
+      n.innerHTML = '<span>নতুন আপডেট এসেছে। পরেরবার খুললে চালু হবে।</span><button type="button">ঠিক আছে</button>';
+      n.querySelector('button').onclick = () => n.remove();
+      document.body.appendChild(n);
+      setTimeout(() => n.remove(), 8000);
     });
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
   }
@@ -1520,6 +1547,7 @@ function bootHub() {
     </div>
   </section>
   ${cards}
+  ${installHTML()}
   <p class="note small">এটি পরীক্ষামূলক সংস্করণ। অগ্রগতি এই ব্রাউজারেই সেভ থাকে, তাই কম্পিউটার আর মোবাইলের হিসাব আলাদা।</p>
   ${makerHTML()}`;
 }
