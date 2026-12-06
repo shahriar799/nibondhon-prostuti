@@ -324,7 +324,7 @@ const metaLine = (x) => `<span class="tag">${bcsLabel(x.b)}</span>`;
 /* ---------- রাউটার ---------- */
 const routes = {
   '': viewHome, practice: viewPracticeSetup, mock: viewMockSetup, quiz: viewQuiz, mocktest: viewMockTest,
-  result: viewResult, notebook: viewNotebook, ability: viewAbility, memo: viewMemo, guide: viewGuide, notes: viewNotes, about: viewAbout, account: viewAccount, admin: viewAdmin, privacy: viewPrivacy,
+  result: viewResult, notebook: viewNotebook, ability: viewAbility, resource: viewResource, memo: viewResource, guide: viewGuide, notes: viewNotes, about: viewAbout, account: viewAccount, admin: viewAdmin, privacy: viewPrivacy,
 };
 function go(path) { location.hash = '#/' + path; }
 function render() {
@@ -334,7 +334,7 @@ function render() {
   document.querySelectorAll('.tabs a').forEach((a) => {
     const tab = a.dataset.tab;
     const on = (tab === 'home' && !name) || tab === name || (tab === 'practice' && name === 'quiz') ||
-      (tab === 'mock' && name === 'mocktest') || (tab === 'notebook' && (name === 'guide' || name === 'notes'));
+      (tab === 'mock' && name === 'mocktest') || (tab === 'notebook' && (name === 'guide' || name === 'notes')) || (tab === 'resource' && name === 'memo');
     a.classList.toggle('on', on);
   });
   fn(rest);
@@ -471,6 +471,30 @@ function viewAbility() {
   $view().querySelectorAll('[data-as]').forEach((b) => (b.onclick = () => { ablSubj = b.dataset.as; viewAbility(); }));
 }
 const cls = (r) => (r < WEAK ? 'bad' : r < STRONG ? 'mid' : 'ok');
+
+/* ---------- রিসোর্স (#/resource), ৬ ডিসে ২০২৬: "মুখস্থ" ট্যাবের জায়গায়। এখন শুধু তালিকা, চাপলে "শীঘ্রই আসছে";
+   পরে এখানে চার অংশের প্রশ্নব্যাংক PDF, চারটি স্টাডি গাইড আর টপিকভিত্তিক PDF বসবে। (পুরনো viewMemo কোড নিচে রাখা, কোনো রুটে নেই) */
+function viewResource() {
+  const order = P ? [PID, ...PLAT_ORDER.filter((k) => k !== PID)] : PLAT_ORDER;
+  const item = (icon, t, sub) => `<button type="button" class="pick res-item" data-res><span>${I(icon)} ${esc(t)}<small class="muted" style="display:block">${esc(sub)}</small></span><small class="res-soon">শীঘ্রই</small></button>
+    <p class="note small res-note" hidden>এই রিসোর্সটি তৈরির কাজ চলছে, শীঘ্রই এখানে যুক্ত হবে। তখন এখান থেকেই খুলে পড়তে পারবেন।</p>`;
+  const topics = [
+    ['সমাস', 'বাংলা'], ['কারক ও বিভক্তি', 'বাংলা'], ['সন্ধি', 'বাংলা'], ['বানান ও শুদ্ধ শব্দ', 'বাংলা'],
+    ['Synonym ও Antonym', 'English'], ['Right Form of Verbs', 'English'], ['শতকরা, লাভ-ক্ষতি ও সুদ', 'গণিত'], ['সাম্প্রতিক সাধারণ জ্ঞান', 'সাধারণ জ্ঞান'],
+  ];
+  $view().innerHTML = `
+  <h1>রিসোর্স</h1>
+  <p class="muted small">পড়ার জন্য দরকারি সব PDF এখানে এক জায়গায় থাকবে: চার অংশের ব্যাখ্যাসহ প্রশ্নব্যাংক, স্টাডি গাইড আর টপিক ধরে গুরুত্বপূর্ণ নোট। কাজ চলছে, একে একে যুক্ত হবে।</p>
+  <section class="card"><h2>প্রশ্নব্যাংক (ব্যাখ্যাসহ)</h2><div class="list">${order.map((k) => item('archive', `${PLATS[k].name} প্রশ্নব্যাংক`, PLATS[k].long + ' · ' + bn(PLATS[k].total) + 'টি প্রশ্ন')).join('')}</div></section>
+  <section class="card"><h2>স্টাডি গাইড</h2><div class="list">${order.map((k) => item('book', `${PLATS[k].name} স্টাডি গাইড`, 'বিষয় ও টপিক ধরে সাজানো নোট, ' + PLATS[k].long)).join('')}</div></section>
+  <section class="card"><h2>টপিকভিত্তিক নোট</h2><div class="list">${topics.map(([t, s]) => item('book', t, s + ' · গুরুত্বপূর্ণ নিয়ম, তালিকা আর বিগত প্রশ্ন')).join('')}</div>
+    <p class="small muted" style="margin-top:10px">আরও টপিক যুক্ত হবে।</p></section>`;
+  $view().querySelectorAll('[data-res]').forEach((b) => (b.onclick = () => {
+    const n = b.nextElementSibling; const open = n.hidden;
+    $view().querySelectorAll('.res-note').forEach((x) => (x.hidden = true));
+    n.hidden = !open;
+  }));
+}
 
 /* ---------- মুখস্থ সেকশন (#/memo): MCQ নয়। স্টাডি গাইডের ছক আর তালিকা থেকে "পড়ার কার্ড":
    যেমন অগ্নি → অনল, বহ্নি, পাবক…; পাশাপাশি গুলিয়ে যাওয়া দলগুলো একসাথে। "পড়া হয়েছে" / "পড়া হয়নি" ---------- */

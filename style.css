@@ -420,3 +420,8 @@ body.hub-mode .tabs { display: none; }
 .hero .grid2 .stat b { font-size: clamp(1.45rem, 6.2vw, 2.4rem); overflow-wrap: anywhere; }
 .hero .grid2 .stat span { display: block; margin-top: 4px; line-height: 1.35; }
 .hero .grid2 .stat:last-child { text-align: right; }
+
+/* রিসোর্স ট্যাব (৬ ডিসে ২০২৬) */
+.res-item svg.i { vertical-align: -4px; margin-right: 4px; }
+.res-soon { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 2px 10px; font-weight: 600; white-space: nowrap; }
+.res-note { margin: -2px 0 8px; }
