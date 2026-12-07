@@ -1467,12 +1467,14 @@ const Reg = {
   ok() { const r = this.get(); return !!(r && r.name && r.mobile); },
   async send() {
     const r = this.get();
-    if (!r || r.sent || !REG_URL || !navigator.onLine) return;
+    if (!r || r.sent || !REG_URL || !navigator.onLine || this.busy) return;
+    this.busy = true;
     try {
       await fetch(REG_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify({ name: r.name, mobile: r.mobile, at: r.at, part: PID || 'hub', ua: navigator.userAgent.slice(0, 160) }) });
       r.sent = true; this.set(r);
     } catch (e) { /* পরেরবার আবার চেষ্টা */ }
+    this.busy = false;
   }
 };
 function viewRegister(done) {
@@ -1508,7 +1510,6 @@ function viewRegister(done) {
     if (!okN) { f.rn.focus(); return; }
     if (!okM) { f.rm.focus(); return; }
     Reg.set({ name, mobile: mob, at: new Date().toISOString(), sent: false });
-    Reg.send();
     document.querySelectorAll('.tabs').forEach((t) => (t.hidden = false));
     done();
   };
