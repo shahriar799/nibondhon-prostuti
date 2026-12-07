@@ -50,7 +50,7 @@ const WEAK = 0.6, STRONG = 0.8, MIN_TRY = 3;
 const MAKER = 'সিয়াম শাহরিয়ার';
 const WA_NUMBER = '8801717247651';     // ভুল রিপোর্ট ও যোগাযোগ
 /* রেজিস্ট্রেশন (৮ ডিসে ২০২৬): Google Apps Script ওয়েব-অ্যাপের /exec লিংক; ফাঁকা থাকলে তথ্য ফোনে জমা থাকে, লিংক বসলে পরেরবার নিজে থেকে যায় */
-const REG_URL = '';
+const REG_URL = 'https://script.google.com/macros/s/AKfycbxE_n0rIBoctHjfhFjP01uXGCFmPmBXNLPvYdGIj6S-recaAb-wGL4zaFKDFVsvl9ft7g/exec';
 const PDF_LOCK = true;   // এখন অ্যাপ থেকে কোনো PDF নামানো/সেভ করা যাবে না
 const FB_URL = 'https://www.facebook.com/siyama.sahariyara.289749/'; // নির্মাতার ফেসবুক
 
