@@ -49,6 +49,9 @@ const SEC_PER_Q = 36;          // BCS: ২০০ প্রশ্ন = ২ ঘণ
 const WEAK = 0.6, STRONG = 0.8, MIN_TRY = 3;
 const MAKER = 'সিয়াম শাহরিয়ার';
 const WA_NUMBER = '8801717247651';     // ভুল রিপোর্ট ও যোগাযোগ
+/* রেজিস্ট্রেশন (৮ ডিসে ২০২৬): Google Apps Script ওয়েব-অ্যাপের /exec লিংক; ফাঁকা থাকলে তথ্য ফোনে জমা থাকে, লিংক বসলে পরেরবার নিজে থেকে যায় */
+const REG_URL = '';
+const PDF_LOCK = true;   // এখন অ্যাপ থেকে কোনো PDF নামানো/সেভ করা যাবে না
 const FB_URL = 'https://www.facebook.com/siyama.sahariyara.289749/'; // নির্মাতার ফেসবুক
 
 let BANK = null, BY_ID = {}, SUBJ = {};
@@ -246,7 +249,9 @@ const I = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d=
 const bar = (p) => `<i style="transform:scaleX(${(Math.max(0, Math.min(100, p)) / 100).toFixed(3)})"></i>`;
 
 function reportLink(q) {
-  const text = `${BRAND} (${P.name}) — ভুল রিপোর্ট\n${bcsLabel(q.b)}, প্রশ্ন ${bn(q.n)}\n"${plain(q.q || 'চিত্রভিত্তিক প্রশ্ন').slice(0, 140)}"\nসমস্যা: `;
+  const r = Reg.get();
+  const who = r ? `\nপাঠিয়েছেন: ${r.name} (${r.mobile})` : '';
+  const text = `${BRAND} (${P.name}) — ভুল রিপোর্ট${who}\n${bcsLabel(q.b)}, প্রশ্ন ${bn(q.n)}\n"${plain(q.q || 'চিত্রভিত্তিক প্রশ্ন').slice(0, 140)}"\nসমস্যা: `;
   return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 const reportBtn = (q) => `<a class="rep" href="${reportLink(q)}" target="_blank" rel="noopener" title="এই প্রশ্নে ভুল থাকলে WhatsApp-এ জানান">${I('flag')}ভুল জানান</a>`;
@@ -902,7 +907,7 @@ function viewResult() {
     if (!wrongIds.length) return '';
     const withNote = [...new Set(wrongIds.map((id) => BY_ID[id]).filter((q) => hasNote(q.s, q.t)).map((q) => q.s + '|' + q.t))];
     return withNote.length
-      ? `<section class="card"><h2>ভুল হওয়া টপিকের স্টাডি নোট</h2><p class="small muted">এই সেশনে যে ${bn(withNote.length)}টি টপিকে ভুল হয়েছে, সেগুলোর নিয়ম আর মূল কথা।</p><a class="btn primary block" href="#/notes/mine">নোট পড়ুন / PDF করুন</a></section>`
+      ? `<section class="card"><h2>ভুল হওয়া টপিকের স্টাডি নোট</h2><p class="small muted">এই সেশনে যে ${bn(withNote.length)}টি টপিকে ভুল হয়েছে, সেগুলোর নিয়ম আর মূল কথা।</p><a class="btn primary block" href="#/notes/mine">নোট পড়ুন</a></section>`
       : `<p class="note small" style="margin-bottom:16px">যে টপিকগুলোতে ভুল হয়েছে, সেগুলোর <b>স্টাডি নোট</b> শীঘ্রই এখানে পাবেন।</p>`;
   })()}
   ${r.mode === 'practice' ? moreFromTopicsHTML(r) : ''}
@@ -1041,7 +1046,7 @@ function viewNotebook() {
   </div>
   ${nbTab !== 'hist' ? reviewCardHTML() : ''}
   ${nbTab !== 'hist' ? ruleHowHTML() : ''}
-  <a class="btn block" href="#/guide" style="margin-bottom:16px">${I('archive')}বিগত প্রশ্ন সংকলন (PDF)</a>
+  <a class="btn block" href="#/guide" style="margin-bottom:16px">${I('archive')}বিগত প্রশ্ন সংকলন</a>
   ${nbTab === 'hist' ? `<section class="card">${hist.length ? `<table><thead><tr><th>পরীক্ষা</th><th class="num">ফল</th></tr></thead><tbody>${hist.map((h) => `<tr><td>${esc(h.label)}<div class="small muted">${new Date(h.date).toLocaleDateString('bn-BD')} · ${h.mode === 'mock' ? 'মক টেস্ট' : 'প্র্যাকটিস'}</div></td><td class="num">${bn(h.c)}/${bn(h.n)}${h.mode === 'mock' ? `<div class="small muted">নম্বর ${bn(h.score)}</div>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">এখনো কোনো পরীক্ষা দেননি।</p>'}</section>`
     : `<section class="card">
       ${list.length ? `<button class="btn block" data-act="practice" style="margin-bottom:8px">সবগুলো এখনই প্র্যাকটিস করুন</button><p class="small muted" style="margin:0 0 4px">এখানেই উত্তর দিন। উত্তরের পর ব্যাখ্যা খোলা থাকবে; পড়া শেষে “পরের ধাপে যান” চাপুন।</p>${list.map((q) => nbQuizItem(q)).join('')}`
@@ -1118,7 +1123,7 @@ function viewGuide() {
       <button class="chip ${!guideSubj ? 'on' : ''}" data-g="">আমার দুর্বল টপিক</button>
       ${SUBJ_ORDER.map((s) => `<button class="chip ${guideSubj === s ? 'on' : ''}" data-g="${s}">${esc(SUBJ[s])}</button>`).join('')}
     </div>
-    ${topics.length ? `<button class="btn primary block" data-act="print" style="margin-bottom:16px">${I('down')}PDF হিসেবে সেভ করুন</button>` : ''}
+    ${topics.length && !PDF_LOCK ? `<button class="btn primary block" data-act="print" style="margin-bottom:16px">${I('down')}PDF হিসেবে সেভ করুন</button>` : ''}
   </div>
   <div class="only-print"><h1>${BRAND} — ${esc(title)}</h1><p>${new Date().toLocaleDateString('bn-BD')} · ${SITE}</p></div>
   ${topics.length ? body : `<p class="card empty">এখনো কোনো দুর্বল টপিক পাওয়া যায়নি। কিছু প্র্যাকটিস করুন, অথবা উপর থেকে একটা বিষয় বেছে সেই বিষয়ের পুরো সংকলন দেখুন।</p>`}`;
@@ -1176,7 +1181,7 @@ function viewNotes(rest) {
     ${mode === 'master' ? `<div class="chips scroll" id="subjrow" style="margin-bottom:12px">${SUBJ_ORDER.map((s) => ready.includes(s)
       ? `<button class="chip ${notesSubj === s ? 'on' : ''}" data-ns="${s}">${esc(SUBJ[s])}</button>`
       : `<button class="chip" disabled title="শীঘ্রই আসছে">${esc(SUBJ[s])} · শীঘ্রই</button>`).join('')}</div>` : ''}
-    ${topics.length ? `<button class="btn primary block" data-act="print" style="margin-bottom:8px">${I('down')}${mode === 'mine' ? 'এই নোট' : 'এই বিষয়ের নোট'} PDF করুন</button>` : ''}
+    ${topics.length && !PDF_LOCK ? `<button class="btn primary block" data-act="print" style="margin-bottom:8px">${I('down')}${mode === 'mine' ? 'এই নোট' : 'এই বিষয়ের নোট'} PDF করুন</button>` : ''}
     ${ready.length === SUBJ_ORDER.length ? GUIDE_BTN.replace('margin-top:8px', 'margin-bottom:14px') : ''}
   </div>
   <div class="only-print"><h1>${BRAND} — ${esc(title)}</h1><p>${new Date().toLocaleDateString('bn-BD')} · ${SITE}</p></div>
@@ -1289,6 +1294,7 @@ function startGuideDownload() {
   document.body.appendChild(a); a.click(); a.remove();
 }
 async function guideClick() {
+  if (PDF_LOCK) { alert('PDF এখন বন্ধ আছে, শীঘ্রই চালু হবে।'); return; }
   if (NOTES_LOCKED) { go('notes'); return; }
   startGuideDownload(); return;
   const RA = window.RA;
@@ -1453,7 +1459,64 @@ function viewPrivacy() {
 }
 
 /* ---------- শুরু ---------- */
+/* ---------- রেজিস্ট্রেশন: নাম + মোবাইল (৮ ডিসে ২০২৬) ---------- */
+const Reg = {
+  KEY: 'np.reg.v1',
+  get() { try { return JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { return null; } },
+  set(d) { try { localStorage.setItem(this.KEY, JSON.stringify(d)); } catch (e) { /* প্রাইভেট মোড */ } },
+  ok() { const r = this.get(); return !!(r && r.name && r.mobile); },
+  async send() {
+    const r = this.get();
+    if (!r || r.sent || !REG_URL || !navigator.onLine) return;
+    try {
+      await fetch(REG_URL, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ name: r.name, mobile: r.mobile, at: r.at, part: PID || 'hub', ua: navigator.userAgent.slice(0, 160) }) });
+      r.sent = true; this.set(r);
+    } catch (e) { /* পরেরবার আবার চেষ্টা */ }
+  }
+};
+function viewRegister(done) {
+  document.querySelectorAll('.tabs').forEach((t) => (t.hidden = true));
+  $view().innerHTML = `
+  <section class="card reg">
+    <p class="hi">আসসালামু আলাইকুম</p>
+    <h1>${esc(BRAND)}-এ স্বাগতম</h1>
+    <p class="muted">শুরু করার আগে একবার আপনার নাম আর মোবাইল নম্বর দিন। এরপর আর কখনো চাইবে না।</p>
+    <form id="regf" class="form" novalidate>
+      <label for="rn">আপনার নাম</label>
+      <input id="rn" name="rn" type="text" autocomplete="name" maxlength="60" placeholder="যেমন: মোঃ রাকিব হাসান" required>
+      <p class="err small" id="rnerr" hidden>নাম লিখুন (কমপক্ষে ৩ অক্ষর)।</p>
+      <label for="rm">মোবাইল নম্বর</label>
+      <input id="rm" name="rm" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="01XXXXXXXXX" required>
+      <p class="err small" id="rmerr" hidden>সঠিক বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678।</p>
+      <input type="text" name="hp" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px" aria-hidden="true">
+      <button class="btn primary block" type="submit" style="margin-top:16px">রেজিস্ট্রেশন করে শুরু করুন</button>
+    </form>
+    <p class="small muted" style="margin-top:12px">আপনার নাম আর নম্বর শুধু ${esc(BRAND)}-এর কাছে থাকবে, কারো সাথে শেয়ার করা হবে না। কোনো প্রশ্ন বা ব্যাখ্যায় ভুল পেলে প্রশ্নের পাশের “ভুল জানান” চাপলে আপনার নামসহ WhatsApp-এ জানানো যাবে।</p>
+  </section>`;
+  const f = document.getElementById('regf');
+  f.onsubmit = (e) => {
+    e.preventDefault();
+    if (f.hp.value) return;
+    const name = f.rn.value.replace(/\s+/g, ' ').trim();
+    const BN = '০১২৩৪৫৬৭৮৯';
+    let mob = f.rm.value.replace(/[০-৯]/g, (d) => String(BN.indexOf(d))).replace(/[\s-]/g, '');
+    mob = mob.replace(/^\+?88/, '');
+    const okN = name.length >= 3, okM = /^01[3-9]\d{8}$/.test(mob);
+    document.getElementById('rnerr').hidden = okN;
+    document.getElementById('rmerr').hidden = okM;
+    if (!okN) { f.rn.focus(); return; }
+    if (!okM) { f.rm.focus(); return; }
+    Reg.set({ name, mobile: mob, at: new Date().toISOString(), sent: false });
+    Reg.send();
+    document.querySelectorAll('.tabs').forEach((t) => (t.hidden = false));
+    done();
+  };
+}
+
 async function boot() {
+  if (!Reg.ok()) { buildMenu(); viewRegister(() => boot()); registerSW(); return; }
+  Reg.send();
   buildMenu();
   if (!P) { bootHub(); registerSW(); return; }
   Store.load();
