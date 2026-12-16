@@ -51,6 +51,13 @@ const NPA = {
   tick() { if (this.visAt && this.s) { this.s.min = (this.s.min || 0) + (Date.now() - this.visAt) / 6e4; this.visAt = Date.now(); this.save(); } },
 
   /* ---------- সার্ভারের সাথে ---------- */
+  /* লগইনের আগে: এই ফোনের পড়া অন্য নম্বরের হলে মুছে দাও, যাতে অন্যের অ্যাকাউন্টে না ওঠে */
+  forLogin(mobile) {
+    const owner = localStorage.getItem('np.owner');
+    if (owner && owner !== mobile) this.clearLocal();
+    try { localStorage.removeItem('np.owner'); } catch (e) { /* */ }
+    return this.local();
+  },
   start(res, mobile) {
     this.s = { mobile, token: res.token, me: res.me, min: 0, lastPull: Date.now(), lastPush: Date.now() };
     this.save(); this.apply(res.data);
@@ -86,8 +93,10 @@ const NPA = {
     if (!r.ok) return;
     this.dirty = false; this.s.min = (this.s.min || 0) - min; this.s.me = r.me; this.s.lastPush = Date.now(); this.save();
   },
+  /* বের হয়ে গেলে ফোনের পড়া মোছে না (ভুল করে মুছে না যায়); আবার একই নম্বরে লগইন করলে মিলে যায়, অন্য নম্বরে লগইন করলে তখন মোছে */
   kick() {
-    this.s = null; this.save(); this.clearLocal();
+    try { localStorage.setItem('np.owner', this.s.mobile); } catch (e) { /* */ }
+    this.s = null; this.save();
     sessionStorage.setItem('np.kicked', '1');
     location.reload();
   },
@@ -222,7 +231,7 @@ function viewAuth(done, mode) {
     if (p1 !== p2) return err('দুই পাসওয়ার্ড মেলেনি।');
     if (em && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(em)) return err(WHY['bad-email']);
     err(''); busy(f, true, 'খোলা হচ্ছে…');
-    const r = await NPA.api('signup', { name, mobile: mob, pw: await NPA.pwHash(mob, p1), email: em, dev: NPA.dev(), data: NPA.local() });
+    const r = await NPA.api('signup', { name, mobile: mob, pw: await NPA.pwHash(mob, p1), email: em, dev: NPA.dev(), data: NPA.forLogin(mob) });
     if (!r.ok) { busy(f, false, 'অ্যাকাউন্ট খুলুন'); return err(whyText(r)); }
     finish(r, mob);
   };
@@ -232,7 +241,7 @@ function viewAuth(done, mode) {
     if (!okMob(mob)) return err('সঠিক বাংলাদেশি মোবাইল নম্বর দিন, যেমন 01712345678।');
     if (!p) return err('পাসওয়ার্ড দিন।');
     err(''); busy(f, true, 'লগইন হচ্ছে…');
-    const r = await NPA.api('login', { mobile: mob, pw: await NPA.pwHash(mob, p), dev: NPA.dev(), data: NPA.local() });
+    const r = await NPA.api('login', { mobile: mob, pw: await NPA.pwHash(mob, p), dev: NPA.dev(), data: NPA.forLogin(mob) });
     if (!r.ok) { busy(f, false, 'লগইন'); return err(whyText(r)); }
     finish(r, mob);
   };
@@ -273,6 +282,7 @@ function viewAuth(done, mode) {
       if (p1.length < 6) return err('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের দিন।');
       if (p1 !== p2) return err('দুই পাসওয়ার্ড মেলেনি।');
       err(''); busy(rf, true, 'সেভ হচ্ছে…');
+      NPA.forLogin(mob);
       const x = await NPA.api('reset', { mobile: mob, code: toEnDigits(code), newPw: await NPA.pwHash(mob, p1), dev: NPA.dev() });
       if (!x.ok) { busy(rf, false, 'নতুন পাসওয়ার্ড সেভ করুন'); return err(whyText(x)); }
       finish(x, mob);
