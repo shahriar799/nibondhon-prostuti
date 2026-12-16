@@ -509,19 +509,21 @@ function pdfItem(icon, t, sub, part, kind) {
 async function bindPdfItems() {
   const v = $view(), items = [...v.querySelectorAll('[data-pdf]')];
   const premium = NPA.plan().kind === 'premium';
-  const fill = (files) => items.forEach((b) => {
+  // তালিকা ফোনে মনে থাকে (np.pdfs), তাই পাতা খুললেই আসে; পেছনে সার্ভার থেকে নতুন করে মিলিয়ে নেয়
+  const fill = (files, loading) => items.forEach((b) => {
     const [part, kind] = b.dataset.pdf.split('|'), f = (files || []).find((x) => x.part === part && x.kind === kind), box = b.nextElementSibling;
-    b.querySelector('.res-soon').textContent = f ? 'PDF' : premium ? 'শীঘ্রই' : 'প্রিমিয়াম';
+    b.querySelector('.res-soon').textContent = !premium ? 'প্রিমিয়াম' : f ? 'PDF' : loading ? '…' : 'শীঘ্রই';
     box.innerHTML = !premium ? `এই PDF শুধু প্রিমিয়াম ইউজারদের জন্য। <a href="#/account">প্রিমিয়াম নিন</a> (একবার কিনলে সারাজীবন)।`
-      : !f ? 'এই PDF শীঘ্রই যুক্ত হবে।'
-      : `<div class="row" style="gap:8px"><a class="btn primary" style="flex:1" href="${esc(f.view)}" target="_blank" rel="noopener">${I('book')}খুলুন</a><a class="btn" style="flex:1" href="${esc(f.dl)}" target="_blank" rel="noopener">${I('archive')}ডাউনলোড (${bn(f.mb)} MB)</a></div>`;
+      : !f ? (loading ? 'লোড হচ্ছে…' : 'এই PDF শীঘ্রই যুক্ত হবে।')
+      : `<div class="pdf-acts"><a class="btn primary" href="${esc(f.view)}" target="_blank" rel="noopener">${I('book')}খুলুন</a><a class="btn" href="${esc(f.dl)}" target="_blank" rel="noopener">${I('archive')}ডাউনলোড<small>${bn(f.mb)} MB</small></a></div>`;
   });
   items.forEach((b) => (b.onclick = () => { const n = b.nextElementSibling, open = n.hidden; v.querySelectorAll('.res-note').forEach((x) => (x.hidden = true)); n.hidden = !open; }));
-  fill(NPA.pdfs);
-  if (!premium || NPA.pdfs) return;
-  const r = await NPA.api('pdfs', { mobile: NPA.s.mobile, token: NPA.s.token }, 15000);
+  fill(NPA.pdfs, premium && !NPA.pdfs);
+  if (!premium) return;
+  const r = await NPA.api('pdfs', { mobile: NPA.s.mobile, token: NPA.s.token }, 20000);
   if (r.why === 'kicked') { NPA.kick(); return; }
-  if (r.ok) { NPA.pdfs = r.files; if (v.isConnected) fill(r.files); }
+  if (r.ok) NPA.setPdfs(r.files);
+  if (v.isConnected) fill(NPA.pdfs, false);
 }
 
 /* ---------- মুখস্থ সেকশন (#/memo): MCQ নয়। স্টাডি গাইডের ছক আর তালিকা থেকে "পড়ার কার্ড":

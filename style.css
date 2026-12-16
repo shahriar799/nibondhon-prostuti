@@ -447,3 +447,29 @@ body.hub-mode .tabs { display: none; }
 .card.plan h2 { display: flex; gap: 8px; align-items: center; margin-top: 0; }
 .plain-steps { padding-left: 22px; margin: 10px 0 14px; }
 .plain-steps li { margin: 6px 0; }
+/* ১৭ ডিসে ২০২৬: হোম বোতাম, প্রোফাইলের ওপরের অংশ, রিসোর্সের PDF */
+.top-in .brand { margin-right: auto; }
+.acctbtn { margin-left: 0; }
+.top-in .acctbtn + .acctbtn { margin-left: -4px; }
+body.hub-mode .homebtn { display: none; }
+.prof-head { display: flex; align-items: center; gap: 12px; }
+.prof-av { flex: none; width: 48px; height: 48px; border-radius: 999px; display: grid; place-items: center; font-weight: 700; font-size: 1.3rem; color: #fff; background: var(--accent); }
+.prof-id { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+.prof-id b { font-size: 1.1rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.prof-id span { font-size: .9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pill { flex: none; border-radius: 999px; padding: 4px 12px; font-size: .85rem; font-weight: 700; background: rgba(246,164,36,.16); color: #b9740a; border: 1px solid rgba(246,164,36,.5); white-space: nowrap; }
+.pill.ok { background: rgba(46,158,91,.12); color: #23824a; border-color: rgba(46,158,91,.45); }
+.pill.end { background: rgba(217,83,79,.12); color: #c0392b; border-color: rgba(217,83,79,.45); }
+.prof-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 16px 0 6px; }
+.prof-stats > div { background: var(--sunk, #f2f3f8); border: 1px solid var(--line, #e3e6ea); border-radius: 12px; padding: 10px 8px; text-align: center; min-width: 0; }
+.prof-stats b { display: block; font-size: 1rem; line-height: 1.3; color: var(--accent); overflow-wrap: anywhere; }
+.prof-stats span { display: block; font-size: .8rem; color: var(--muted); margin-top: 2px; }
+.prof-save { margin: 6px 0 10px; text-align: center; }
+.res-item > span { flex: 1; min-width: 0; }
+.res-item > span small { white-space: normal !important; }
+.res-item .res-soon { flex: none; }
+.pdf-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pdf-acts .btn { white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.pdf-acts .btn small { font-size: .8em; opacity: .75; font-weight: 400; }
+.card.plan h2 { border: 0; padding: 0; margin: 0 0 6px; font-size: 1.1rem; }
+.prof-stats b { white-space: nowrap; font-size: clamp(.85rem, 3.9vw, 1rem); }

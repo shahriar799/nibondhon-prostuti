@@ -11,6 +11,8 @@ const NPA = {
   load() { try { this.s = JSON.parse(localStorage.getItem(this.K) || 'null'); } catch (e) { this.s = null; } return this.s; },
   save() { try { if (this.s) localStorage.setItem(this.K, JSON.stringify(this.s)); else localStorage.removeItem(this.K); } catch (e) { /* */ } },
   ok() { return !!(this.s && this.s.token); },
+  pdfs: (() => { try { return JSON.parse(localStorage.getItem('np.pdfs') || 'null'); } catch (e) { return null; } })(),
+  setPdfs(files) { this.pdfs = files; try { localStorage.setItem('np.pdfs', JSON.stringify(files)); } catch (e) { /* */ } },
   /* ট্রায়াল/প্রিমিয়াম (১৬ ডিসে ২০২৬): অ্যাকাউন্ট খোলার ৭ দিন সব খোলা; তারপর শিটে Approve না থাকলে প্রোফাইল ছাড়া সব বন্ধ।
      সময় ধরা হয় সার্ভারের ঘড়ি থেকে (ফোনের তারিখ বদলে ফাঁকি এড়াতে) */
   now() { const me = this.s && this.s.me; return me && me.now ? me.now + (Date.now() - (this.s.meAt || Date.now())) : Date.now(); },
@@ -117,6 +119,7 @@ const NPA = {
     const r = await this.api('logout', { mobile: this.s.mobile, token: this.s.token, data: this.local(), min: Math.floor(this.s.min || 0) });
     if (!r.ok && r.why === 'net') return false;
     this.s = null; this.save(); this.clearLocal();
+    try { localStorage.removeItem('np.pdfs'); } catch (e) { /* */ } this.pdfs = null;
     return true;
   },
 };
@@ -310,17 +313,25 @@ function viewProfile() {
   const hrs = min >= 60 ? `${bn(Math.floor(min / 60))} ঘণ্টা ${bn(min % 60)} মিনিট` : `${bn(min)} মিনিট`;
   const when = (t) => (t ? new Date(t).toLocaleString('bn-BD', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'এখনো হয়নি');
   const pl = NPA.plan();
+  const jd = String(me.joined || '').match(/^(\d\d)\/(\d\d)\/(\d{4})/);
+  const joined = jd ? bn(`${jd[1]}/${jd[2]}/${jd[3]}`) : '—';
+  const initial = esc(String(me.name || '?').trim().charAt(0).toUpperCase());
   v.innerHTML = `
-  ${planCardHTML(pl)}
-  <section class="card">
-    <h1>আমার প্রোফাইল</h1>
-    <div class="grid2">
-      <div class="stat"><b>${hrs}</b><span>মোট পড়েছেন</span></div>
-      <div class="stat"><b>${esc(String(me.joined || '').split(' ')[0] || '—')}</b><span>যোগদান</span></div>
+  <section class="card prof">
+    <div class="prof-head">
+      <div class="prof-av" aria-hidden="true">${initial}</div>
+      <div class="prof-id"><b>${esc(me.name || '')}</b><span>${esc(NPA.s.mobile)}</span></div>
+      ${planPill(pl)}
     </div>
-    <p class="small muted" style="margin-top:10px">মোবাইল: <b>${esc(NPA.s.mobile)}</b> · ডিভাইস: ${bn(me.devices || 1)}/${bn(me.maxDev || 2)} · শেষ সেভ: ${esc(when(NPA.s.lastPush))}</p>
+    <div class="prof-stats">
+      <div><b>${hrs}</b><span>মোট পড়েছেন</span></div>
+      <div><b>${esc(joined)}</b><span>যোগদান</span></div>
+      <div><b>${bn(me.devices || 1)}/${bn(me.maxDev || 2)}</b><span>ডিভাইস</span></div>
+    </div>
+    <p class="small muted prof-save">শেষ সেভ: ${esc(when(NPA.s.lastPush))}</p>
     <button class="btn block" id="syncnow" type="button">${I('check')}এখনই সেভ করুন</button>
   </section>
+  ${pl.kind === 'premium' ? '' : planCardHTML(pl)}
   <section class="card">
     <h2>আপনার তথ্য</h2>
     <form id="pf" class="form" novalidate>
@@ -388,6 +399,11 @@ function buyLink() {
   const me = (NPA.s && NPA.s.me) || {};
   const t = `আসসালামু আলাইকুম। আমি নিবন্ধন প্রস্তুতির প্রিমিয়াম (${PREMIUM_PRICE} টাকা) নিতে চাই।\nনাম: ${me.name || ''}\nঅ্যাপের মোবাইল নম্বর: ${(NPA.s && NPA.s.mobile) || ''}\nবিকাশ ট্রানজেকশন আইডি: `;
   return `https://wa.me/88${PAY_NUMBER}?text=${encodeURIComponent(t)}`;
+}
+function planPill(pl) {
+  if (pl.kind === 'premium') return '<span class="pill ok">প্রিমিয়াম</span>';
+  if (pl.kind === 'trial') return `<span class="pill">ট্রায়াল · ${bn(pl.days)} দিন</span>`;
+  return '<span class="pill end">ট্রায়াল শেষ</span>';
 }
 function planCardHTML(pl) {
   if (pl.kind === 'premium') return `<section class="card plan ok"><h2>${I('check')}প্রিমিয়াম চালু</h2><p class="small muted">সারাজীবনের জন্য সব ফিচার খোলা। ধন্যবাদ!</p></section>`;
