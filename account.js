@@ -11,6 +11,17 @@ const NPA = {
   load() { try { this.s = JSON.parse(localStorage.getItem(this.K) || 'null'); } catch (e) { this.s = null; } return this.s; },
   save() { try { if (this.s) localStorage.setItem(this.K, JSON.stringify(this.s)); else localStorage.removeItem(this.K); } catch (e) { /* */ } },
   ok() { return !!(this.s && this.s.token); },
+  /* ট্রায়াল/প্রিমিয়াম (১৬ ডিসে ২০২৬): অ্যাকাউন্ট খোলার ৭ দিন সব খোলা; তারপর শিটে Approve না থাকলে প্রোফাইল ছাড়া সব বন্ধ।
+     সময় ধরা হয় সার্ভারের ঘড়ি থেকে (ফোনের তারিখ বদলে ফাঁকি এড়াতে) */
+  now() { const me = this.s && this.s.me; return me && me.now ? me.now + (Date.now() - (this.s.meAt || Date.now())) : Date.now(); },
+  plan() {
+    const me = this.ok() && this.s.me;
+    if (!me) return { kind: 'none' };
+    if (me.premium) return { kind: 'premium' };
+    const left = (me.trialEndMs || 0) - this.now();
+    return left > 0 ? { kind: 'trial', days: Math.ceil(left / 864e5) } : { kind: 'expired' };
+  },
+  locked() { return this.plan().kind === 'expired'; },
 
   async api(a, body, ms = 20000) {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
@@ -59,7 +70,7 @@ const NPA = {
     return this.local();
   },
   start(res, mobile) {
-    this.s = { mobile, token: res.token, me: res.me, min: 0, lastPull: Date.now(), lastPush: Date.now() };
+    this.s = { mobile, token: res.token, me: res.me, meAt: Date.now(), min: 0, lastPull: Date.now(), lastPush: Date.now() };
     this.save(); this.apply(res.data);
     try { localStorage.removeItem('np.reg.v1'); } catch (e) { /* */ }
   },
@@ -68,7 +79,7 @@ const NPA = {
     const r = await this.api('pull', { mobile: this.s.mobile, token: this.s.token }, 6000);
     if (r.why === 'kicked') { this.kick(); return; }
     if (!r.ok) return;
-    this.s.me = r.me; this.s.lastPull = Date.now(); this.save();
+    this.s.me = r.me; this.s.meAt = Date.now(); this.s.lastPull = Date.now(); this.save();
     const before = JSON.stringify(this.local());
     this.apply(r.data);
     return JSON.stringify(this.local()) !== before;
@@ -91,7 +102,7 @@ const NPA = {
     this.busy = false;
     if (r.why === 'kicked') { this.kick(); return; }
     if (!r.ok) return;
-    this.dirty = false; this.s.min = (this.s.min || 0) - min; this.s.me = r.me; this.s.lastPush = Date.now(); this.save();
+    this.dirty = false; this.s.min = (this.s.min || 0) - min; this.s.me = r.me; this.s.meAt = Date.now(); this.s.lastPush = Date.now(); this.save();
   },
   /* বের হয়ে গেলে ফোনের পড়া মোছে না (ভুল করে মুছে না যায়); আবার একই নম্বরে লগইন করলে মিলে যায়, অন্য নম্বরে লগইন করলে তখন মোছে */
   kick() {
@@ -298,7 +309,9 @@ function viewProfile() {
   const me = NPA.s.me || {}, min = Math.round((me.minutes || 0) + (NPA.s.min || 0));
   const hrs = min >= 60 ? `${bn(Math.floor(min / 60))} ঘণ্টা ${bn(min % 60)} মিনিট` : `${bn(min)} মিনিট`;
   const when = (t) => (t ? new Date(t).toLocaleString('bn-BD', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : 'এখনো হয়নি');
+  const pl = NPA.plan();
   v.innerHTML = `
+  ${planCardHTML(pl)}
   <section class="card">
     <h1>আমার প্রোফাইল</h1>
     <div class="grid2">
@@ -332,6 +345,7 @@ function viewProfile() {
     <button class="btn block" id="lo" type="button">${I('logout')}লগআউট</button>
     <p class="small muted" style="margin-top:8px">লগআউট করলে আপনার হিসাব অ্যাকাউন্টে সেভ হয়ে এই ডিভাইস থেকে মুছে যাবে; আবার লগইন করলে ফিরে আসবে।</p>
   </section>`;
+  bindPlanCard(v);
   document.getElementById('syncnow').onclick = async (e) => {
     const b = e.currentTarget; b.disabled = true; b.textContent = 'সেভ হচ্ছে…';
     NPA.dirty = true; await NPA.push();
@@ -344,7 +358,7 @@ function viewProfile() {
     const r = await NPA.api('update', { mobile: NPA.s.mobile, token: NPA.s.token, name: document.getElementById('pn').value, email: document.getElementById('pe').value.trim() });
     if (r.why === 'kicked') return NPA.kick();
     if (!r.ok) { m.textContent = whyText(r); return; }
-    NPA.s.me = r.me; NPA.save(); m.textContent = 'সেভ হয়েছে।';
+    NPA.s.me = r.me; NPA.s.meAt = Date.now(); NPA.save(); m.textContent = 'সেভ হয়েছে।';
   };
   const cf = document.getElementById('cf');
   cf.onsubmit = async (e) => {
@@ -357,7 +371,7 @@ function viewProfile() {
     const r = await NPA.api('update', { mobile: mob, token: NPA.s.token, oldPw: await NPA.pwHash(mob, p0), newPw: await NPA.pwHash(mob, p1) });
     if (r.why === 'kicked') return NPA.kick();
     m.textContent = r.ok ? 'পাসওয়ার্ড বদলানো হয়েছে। অন্য ডিভাইস থেকে বের হয়ে গেছে।' : r.why === 'wrong' ? 'এখনকার পাসওয়ার্ড মেলেনি।' : whyText(r);
-    if (r.ok) { cf.reset(); NPA.s.me = r.me; NPA.save(); }
+    if (r.ok) { cf.reset(); NPA.s.me = r.me; NPA.s.meAt = Date.now(); NPA.save(); }
   };
   document.getElementById('lo').onclick = async (e) => {
     if (!confirm('লগআউট করবেন?')) return;
@@ -365,4 +379,48 @@ function viewProfile() {
     if (await NPA.logout()) location.href = './';
     else { b.disabled = false; b.textContent = 'লগআউট'; alert('ইন্টারনেট ছাড়া লগআউট করলে শেষের পড়াগুলো হারাবে। ইন্টারনেট চালু করে আবার চেষ্টা করুন।'); }
   };
+}
+
+/* ---------- প্রিমিয়াম: দাম, কেনার পথ (WhatsApp → বিকাশ → শিটে Approve) ---------- */
+const PREMIUM_PRICE = 499;
+const PAY_NUMBER = '01314624969'; // বিকাশ (Send Money) আর WhatsApp
+function buyLink() {
+  const me = (NPA.s && NPA.s.me) || {};
+  const t = `আসসালামু আলাইকুম। আমি নিবন্ধন প্রস্তুতির প্রিমিয়াম (${PREMIUM_PRICE} টাকা) নিতে চাই।\nনাম: ${me.name || ''}\nঅ্যাপের মোবাইল নম্বর: ${(NPA.s && NPA.s.mobile) || ''}\nবিকাশ ট্রানজেকশন আইডি: `;
+  return `https://wa.me/88${PAY_NUMBER}?text=${encodeURIComponent(t)}`;
+}
+function planCardHTML(pl) {
+  if (pl.kind === 'premium') return `<section class="card plan ok"><h2>${I('check')}প্রিমিয়াম চালু</h2><p class="small muted">সারাজীবনের জন্য সব ফিচার খোলা। ধন্যবাদ!</p></section>`;
+  const steps = `<ol class="plain-steps">
+      <li>বিকাশে <b>${PAY_NUMBER}</b> নম্বরে <b>${bn(PREMIUM_PRICE)} টাকা</b> Send Money করুন।</li>
+      <li>নিচের বোতাম চেপে WhatsApp-এ ট্রানজেকশন আইডি (TrxID) পাঠান।</li>
+      <li>মিলিয়ে দেখে প্রিমিয়াম চালু করা হবে; তারপর "আবার দেখুন" চাপুন বা অ্যাপ আবার খুলুন।</li>
+    </ol>
+    <a class="btn primary block" href="${buyLink()}" target="_blank" rel="noopener">WhatsApp-এ প্রিমিয়াম কিনুন</a>
+    <button class="btn block" type="button" data-recheck style="margin-top:8px">টাকা পাঠিয়েছি, আবার দেখুন</button>
+    <p class="small muted" data-rcmsg role="status"></p>`;
+  if (pl.kind === 'trial') return `<section class="card plan"><h2>ফ্রি ট্রায়াল: আর ${bn(pl.days)} দিন</h2>
+    <p class="small">ট্রায়ালের পর প্র্যাকটিস, মক টেস্ট, স্টাডি নোট আর রিসোর্স চালাতে প্রিমিয়াম লাগবে। একবার কিনলে সারাজীবন, মাত্র ${bn(PREMIUM_PRICE)} টাকা।</p>
+    <details><summary class="small">কীভাবে কিনবেন</summary>${steps}</details></section>`;
+  return `<section class="card plan end"><h2>${I('lock')}ফ্রি ট্রায়াল শেষ</h2>
+    <p>৭ দিনের ফ্রি ট্রায়াল শেষ হয়েছে। প্রিমিয়াম নিলে আবার সব চালু হবে, আর আপনার এতদিনের পড়ার হিসাব যেমন ছিল তেমনই থাকবে।</p>
+    <p class="small">একবার কিনলে সারাজীবন: <b>${bn(PREMIUM_PRICE)} টাকা</b></p>${steps}</section>`;
+}
+function bindPlanCard(root) {
+  const b = root.querySelector('[data-recheck]'); if (!b) return;
+  b.onclick = async () => {
+    const m = root.querySelector('[data-rcmsg]'); b.disabled = true; m.textContent = 'দেখা হচ্ছে…';
+    await NPA.pull();
+    if (!NPA.ok()) return;
+    const k = NPA.plan().kind;
+    if (k === 'premium') { m.textContent = 'প্রিমিয়াম চালু হয়েছে!'; setTimeout(() => location.reload(), 800); return; }
+    m.textContent = navigator.onLine ? 'এখনো অনুমোদন হয়নি। একটু পরে আবার চেষ্টা করুন।' : 'ইন্টারনেট সংযোগ নেই।';
+    b.disabled = false;
+  };
+}
+/* ট্রায়াল শেষ: প্রোফাইল ছাড়া সব পাতার জায়গায় এটা */
+function viewLocked() {
+  $view().innerHTML = `${planCardHTML(NPA.plan())}
+  <section class="card"><p class="small muted">আপনার পড়ার হিসাব অ্যাকাউন্টে নিরাপদে আছে। <a href="#/account">আমার প্রোফাইল</a></p></section>`;
+  bindPlanCard($view());
 }

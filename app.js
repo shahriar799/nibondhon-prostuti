@@ -334,7 +334,7 @@ const routes = {
 function go(path) { location.hash = '#/' + path; }
 function render() {
   const [name, ...rest] = location.hash.replace(/^#\/?/, '').split('/');
-  const fn = routes[name] || viewHome;
+  const fn = (NPA.locked() && name !== 'account') ? viewLocked : (routes[name] || viewHome);
   if (Session.mockTimer && name !== 'mocktest') stopMockTimer();
   document.querySelectorAll('.tabs a').forEach((a) => {
     const tab = a.dataset.tab;
@@ -1520,9 +1520,10 @@ async function boot() {
   if (!NPA.ok() && !(Reg.ok() && !navigator.onLine)) { buildMenu(); viewAuth(() => boot()); registerSW(); return; }
   buildMenu();
   if (!P) {
-    const hub = () => (location.hash.startsWith('#/account') ? viewProfile() : bootHub());
+    const hub = () => (location.hash.startsWith('#/account') ? viewProfile() : NPA.locked() ? viewLocked() : bootHub());
     window.addEventListener('hashchange', hub); hub(); registerSW();
-    NPA.pull().then((ch) => { if (ch && !location.hash.startsWith('#/account')) bootHub(); });
+    const was = NPA.locked();
+    NPA.pull().then((ch) => { if ((ch || NPA.locked() !== was) && !location.hash.startsWith('#/account')) hub(); });
     return;
   }
   Store.load();
@@ -1545,7 +1546,8 @@ async function boot() {
   window.RepeatApp = { Store, rerender: render };
   render();
   registerSW();
-  NPA.pull().then((ch) => { if (ch && !Session.mode) { Store.load(); render(); } }); // অন্য ডিভাইসের পড়া
+  const was = NPA.locked();
+  NPA.pull().then((ch) => { if ((ch || NPA.locked() !== was) && !Session.mode) { Store.load(); render(); } }); // অন্য ডিভাইসের পড়া, ট্রায়াল/প্রিমিয়াম বদল
 }
 function registerSW() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

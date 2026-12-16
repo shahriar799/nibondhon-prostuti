@@ -440,3 +440,10 @@ body.hub-mode .tabs { display: none; }
 .pweye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted, #8a90a8); font: inherit; font-size: .85em; cursor: pointer; padding: 6px; }
 .card.soft { background: rgba(120,135,220,.08); box-shadow: none; margin: 12px 0; }
 .card.soft h3 { margin: 0 0 6px; }
+/* ট্রায়াল / প্রিমিয়াম কার্ড (১৬ ডিসে ২০২৬) */
+.card.plan { border: 1.5px solid #f6a424; }
+.card.plan.ok { border-color: #2e9e5b; }
+.card.plan.end { border-color: #d9534f; }
+.card.plan h2 { display: flex; gap: 8px; align-items: center; margin-top: 0; }
+.plain-steps { padding-left: 22px; margin: 10px 0 14px; }
+.plain-steps li { margin: 6px 0; }
