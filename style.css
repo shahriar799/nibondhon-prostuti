@@ -276,7 +276,7 @@ td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: t
 .acct.av img { width: 100%; height: 100%; object-fit: cover; }
 ul.plain { padding-left: 20px; margin: 0 0 16px; }
 .form label { display: block; font-weight: 700; margin: 16px 0 4px; }
-.form input[type="tel"], .form input[type="text"], .form select { width: 100%; min-height: 48px; padding: 8px 16px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-box); }
+.form input[type="tel"], .form input[type="text"], .form input[type="email"], .form input[type="password"], .form select { width: 100%; min-height: 48px; padding: 8px 16px; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-box); }
 .form input:focus-visible, .form select:focus-visible { outline: 3px solid var(--mark); outline-offset: 1px; }
 .form .check { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; margin-top: 20px; cursor: pointer; }
 .form .check input { width: 20px; height: 20px; margin-top: 4px; accent-color: var(--accent); flex: none; }
@@ -433,3 +433,10 @@ body.hub-mode .tabs { display: none; }
 .note-body .callout { background: rgba(120,135,220,.12); border-left: 4px solid #f6a424; border-radius: 6px; padding: 8px 12px; margin: 8px 0 14px; }
 .note-body .gfig { text-align: center; margin: 10px 0; }
 .note-body .gfig svg { max-width: 100%; height: auto; }
+/* অ্যাকাউন্ট (১৬ ডিসে ২০২৬): প্রোফাইল বোতাম, পাসওয়ার্ড ঘর */
+.acctbtn { margin-left: auto; width: 40px; height: 40px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); display: grid; place-items: center; text-decoration: none; }
+.pwbox { position: relative; }
+.pwbox input { width: 100%; padding-right: 64px; }
+.pweye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: 0; background: none; color: var(--muted, #8a90a8); font: inherit; font-size: .85em; cursor: pointer; padding: 6px; }
+.card.soft { background: rgba(120,135,220,.08); box-shadow: none; margin: 12px 0; }
+.card.soft h3 { margin: 0 0 6px; }

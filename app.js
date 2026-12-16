@@ -127,7 +127,7 @@ const Store = {
   },
   save(noSync) {
     try { localStorage.setItem(KEY, JSON.stringify(this.data)); } catch (e) { /* জায়গা নেই */ }
-    if (!noSync && window.RA) window.RA.queueSync();
+    if (!noSync && typeof NPA !== 'undefined') NPA.queueSync();
   },
   record(id, correct) {
     const a = this.data.attempts[id] || { n: 0, c: 0, w: 0 };
@@ -329,7 +329,7 @@ const metaLine = (x) => `<span class="tag">${bcsLabel(x.b)}</span>`;
 /* ---------- রাউটার ---------- */
 const routes = {
   '': viewHome, practice: viewPracticeSetup, mock: viewMockSetup, quiz: viewQuiz, mocktest: viewMockTest,
-  result: viewResult, notebook: viewNotebook, ability: viewAbility, resource: viewResource, memo: viewResource, guide: viewGuide, notes: viewNotes, about: viewAbout, account: viewAccount, admin: viewAdmin, privacy: viewPrivacy,
+  result: viewResult, notebook: viewNotebook, ability: viewAbility, resource: viewResource, memo: viewResource, guide: viewGuide, notes: viewNotes, about: viewAbout, account: viewProfile, privacy: viewPrivacy,
 };
 function go(path) { location.hash = '#/' + path; }
 function render() {
@@ -1516,10 +1516,15 @@ function viewRegister(done) {
 }
 
 async function boot() {
-  if (!Reg.ok()) { buildMenu(); viewRegister(() => boot()); registerSW(); return; }
-  Reg.send();
+  // অ্যাকাউন্ট (১৬ ডিসে ২০২৬): লগইন ছাড়া ঢোকা যায় না; শুধু পুরোনো রেজিস্ট্রেশনের ইউজার নেট ছাড়া খুললে এবারের মতো চলে
+  if (!NPA.ok() && !(Reg.ok() && !navigator.onLine)) { buildMenu(); viewAuth(() => boot()); registerSW(); return; }
   buildMenu();
-  if (!P) { bootHub(); registerSW(); return; }
+  if (!P) {
+    const hub = () => (location.hash.startsWith('#/account') ? viewProfile() : bootHub());
+    window.addEventListener('hashchange', hub); hub(); registerSW();
+    NPA.pull().then((ch) => { if (ch && !location.hash.startsWith('#/account')) bootHub(); });
+    return;
+  }
   Store.load();
   try {
     const r = await fetch(`data/${PID}/bank.json`);
@@ -1540,6 +1545,7 @@ async function boot() {
   window.RepeatApp = { Store, rerender: render };
   render();
   registerSW();
+  NPA.pull().then((ch) => { if (ch && !Session.mode) { Store.load(); render(); } }); // অন্য ডিভাইসের পড়া
 }
 function registerSW() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
