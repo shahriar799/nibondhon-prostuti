@@ -489,9 +489,9 @@ function viewResource() {
   ];
   $view().innerHTML = `
   <h1>রিসোর্স</h1>
-  <p class="muted small">পড়ার জন্য দরকারি সব PDF এখানে এক জায়গায় থাকবে: চার অংশের ব্যাখ্যাসহ প্রশ্নব্যাংক, স্টাডি গাইড আর টপিক ধরে গুরুত্বপূর্ণ নোট। কাজ চলছে, একে একে যুক্ত হবে।</p>
-  <section class="card"><h2>প্রশ্নব্যাংক (ব্যাখ্যাসহ)</h2><div class="list">${order.map((k) => item('archive', `${PLATS[k].name} প্রশ্নব্যাংক`, PLATS[k].long + ' · ' + bn(PLATS[k].total) + 'টি প্রশ্ন')).join('')}</div></section>
-  <section class="card"><h2>স্টাডি গাইড</h2><div class="list">${order.map((k) => item('book', `${PLATS[k].name} স্টাডি গাইড`, 'বিষয় ও টপিক ধরে সাজানো নোট, ' + PLATS[k].long)).join('')}</div></section>
+  <p class="muted small">পড়ার জন্য দরকারি সব PDF এক জায়গায়: চার অংশের ব্যাখ্যাসহ প্রশ্নব্যাংক আর স্টাডি গাইড (প্রিমিয়াম), আর টপিক ধরে গুরুত্বপূর্ণ নোট (শীঘ্রই)।</p>
+  <section class="card"><h2>প্রশ্নব্যাংক (ব্যাখ্যাসহ)</h2><div class="list">${order.map((k) => pdfItem('archive', `${PLATS[k].name} প্রশ্নব্যাংক`, PLATS[k].long + ' · ' + bn(PLATS[k].total) + 'টি প্রশ্ন', k, 'bank')).join('')}</div></section>
+  <section class="card"><h2>স্টাডি গাইড</h2><div class="list">${order.map((k) => pdfItem('book', `${PLATS[k].name} স্টাডি গাইড`, 'বিষয় ও টপিক ধরে সাজানো নোট, ' + PLATS[k].long, k, 'guide')).join('')}</div></section>
   <section class="card"><h2>টপিকভিত্তিক নোট</h2><div class="list">${topics.map(([t, s]) => item('book', t, s + ' · গুরুত্বপূর্ণ নিয়ম, তালিকা আর বিগত প্রশ্ন')).join('')}</div>
     <p class="small muted" style="margin-top:10px">আরও টপিক যুক্ত হবে।</p></section>`;
   $view().querySelectorAll('[data-res]').forEach((b) => (b.onclick = () => {
@@ -499,6 +499,29 @@ function viewResource() {
     $view().querySelectorAll('.res-note').forEach((x) => (x.hidden = true));
     n.hidden = !open;
   }));
+  bindPdfItems();
+}
+/* প্রিমিয়াম PDF (১৬ ডিসে ২০২৬): সার্ভার শুধু Approve পাওয়া ইউজারকে Drive-এর লিংক দেয় */
+function pdfItem(icon, t, sub, part, kind) {
+  return `<button type="button" class="pick res-item" data-pdf="${part}|${kind}"><span>${I(icon)} ${esc(t)}<small class="muted" style="display:block">${esc(sub)}</small></span><small class="res-soon">প্রিমিয়াম</small></button>
+    <div class="note small res-note res-pdf" hidden></div>`;
+}
+async function bindPdfItems() {
+  const v = $view(), items = [...v.querySelectorAll('[data-pdf]')];
+  const premium = NPA.plan().kind === 'premium';
+  const fill = (files) => items.forEach((b) => {
+    const [part, kind] = b.dataset.pdf.split('|'), f = (files || []).find((x) => x.part === part && x.kind === kind), box = b.nextElementSibling;
+    b.querySelector('.res-soon').textContent = f ? 'PDF' : premium ? 'শীঘ্রই' : 'প্রিমিয়াম';
+    box.innerHTML = !premium ? `এই PDF শুধু প্রিমিয়াম ইউজারদের জন্য। <a href="#/account">প্রিমিয়াম নিন</a> (একবার কিনলে সারাজীবন)।`
+      : !f ? 'এই PDF শীঘ্রই যুক্ত হবে।'
+      : `<div class="row" style="gap:8px"><a class="btn primary" style="flex:1" href="${esc(f.view)}" target="_blank" rel="noopener">${I('book')}খুলুন</a><a class="btn" style="flex:1" href="${esc(f.dl)}" target="_blank" rel="noopener">${I('archive')}ডাউনলোড (${bn(f.mb)} MB)</a></div>`;
+  });
+  items.forEach((b) => (b.onclick = () => { const n = b.nextElementSibling, open = n.hidden; v.querySelectorAll('.res-note').forEach((x) => (x.hidden = true)); n.hidden = !open; }));
+  fill(NPA.pdfs);
+  if (!premium || NPA.pdfs) return;
+  const r = await NPA.api('pdfs', { mobile: NPA.s.mobile, token: NPA.s.token }, 15000);
+  if (r.why === 'kicked') { NPA.kick(); return; }
+  if (r.ok) { NPA.pdfs = r.files; if (v.isConnected) fill(r.files); }
 }
 
 /* ---------- মুখস্থ সেকশন (#/memo): MCQ নয়। স্টাডি গাইডের ছক আর তালিকা থেকে "পড়ার কার্ড":
@@ -1294,7 +1317,7 @@ function startGuideDownload() {
   document.body.appendChild(a); a.click(); a.remove();
 }
 async function guideClick() {
-  if (PDF_LOCK) { alert('PDF এখন বন্ধ আছে, শীঘ্রই চালু হবে।'); return; }
+  if (PDF_LOCK) { go('resource'); return; } // পূর্ণ PDF এখন রিসোর্সে, শুধু প্রিমিয়াম
   if (NOTES_LOCKED) { go('notes'); return; }
   startGuideDownload(); return;
   const RA = window.RA;
