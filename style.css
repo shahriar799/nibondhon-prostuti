@@ -431,6 +431,7 @@ body.hub-mode .tabs { display: none; }
 @media print { body * { display: none !important; } body::after { content: "এই অ্যাপ থেকে প্রিন্ট বা PDF এখন বন্ধ আছে।"; display: block; padding: 40px; font-size: 18px; } }
 /* BCS নতুন স্টাডি নোট (১৬ ডিসে ২০২৬): বিষয়ের ভূমিকা আর চিত্র */
 .note-body .callout { background: rgba(120,135,220,.12); border-left: 4px solid #f6a424; border-radius: 6px; padding: 8px 12px; margin: 8px 0 14px; }
+.exp .gfig { text-align: center; margin: 10px 0; }
 .note-body .gfig { text-align: center; margin: 10px 0; }
 .note-body .gfig svg { max-width: 100%; height: auto; }
 /* অ্যাকাউন্ট (১৬ ডিসে ২০২৬): প্রোফাইল বোতাম, পাসওয়ার্ড ঘর */
