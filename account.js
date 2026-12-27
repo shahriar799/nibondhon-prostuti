@@ -2,7 +2,7 @@
    সার্ভার: Google Apps Script (tools/account-apps-script.gs)। পড়ার হিসাব আগে ফোনে জমা হয় (অফলাইনেও চলে),
    তারপর অ্যাপ পেছনে গেলে বা ৪৫ সেকেন্ড পরপর (কিছু বদলালে) অনলাইনে যায়। app.js-এর আগে লোড হয়। */
 const ACCT_API = localStorage.getItem('np.api') || 'https://script.google.com/macros/s/AKfycbxE_n0rIBoctHjfhFjP01uXGCFmPmBXNLPvYdGIj6S-recaAb-wGL4zaFKDFVsvl9ft7g/exec';
-const PARTS = ['bcs', 'college', 'school', 'school2'];
+const PARTS = ['bcs', 'college', 'school', 'school2', 'primary'];
 
 const NPA = {
   K: 'np.acct.v1',

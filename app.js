@@ -1,8 +1,9 @@
-/* নিবন্ধন প্রস্তুতি — পরীক্ষামূলক সংস্করণ: BCS, NTRCA কলেজ, স্কুল, স্কুল-২ (নিবন্ধনের কোড থেকে tools/port_app.py দিয়ে বানানো) */
+/* নিবন্ধন প্রস্তুতি — পরীক্ষামূলক সংস্করণ: BCS, NTRCA কলেজ, স্কুল, স্কুল-২, প্রাথমিক সহকারী শিক্ষক (নিবন্ধনের কোড থেকে tools/port_app.py দিয়ে বানানো) */
 'use strict';
 
-/* ---------- চারটি প্ল্যাটফর্ম (ক্রম: BCS, কলেজ, স্কুল, স্কুল-২) ---------- */
+/* ---------- পাঁচটি প্ল্যাটফর্ম (ক্রম: BCS, কলেজ, স্কুল, স্কুল-২, প্রাথমিক) ---------- */
 const BCS_SUBJ = ['BL', 'BS', 'EL', 'EX', 'BD', 'IN', 'GE', 'SC', 'IT', 'MA', 'MN', 'ET'];
+const PRIMARY_SUBJ = ['BL', 'BS', 'EL', 'EX', 'MA', 'BD', 'IN', 'PE', 'SC', 'GE', 'IT'];
 const NTRCA_SUBJ = ['BN', 'EN', 'MA', 'GK'];
 const ntrcaLabel = (b) => `${ord(b)} নিবন্ধন`;
 const PLATS = {
@@ -34,8 +35,16 @@ const PLATS = {
     heroH: 'নিবন্ধনের প্রস্তুতি শুরু হোক বিগত বছরের প্রশ্ন দিয়ে।',
     heroP: 'শিক্ষক নিবন্ধনের প্রিলিতে একই টপিক থেকে প্রশ্ন ঘুরে ফিরে আসে। ১০ম থেকে ১৮তম নিবন্ধনের (স্কুল পর্যায়-২)',
   },
+  /* ২৮ ডিসে ২০২৬: exams[b].name-এ পরীক্ষার নাম (যেমন "২০২৪ (১ম ধাপ)"); প্রশ্নপত্র ৭৫–৯০ নম্বরের, প্রশ্নপ্রতি ১ মিনিট */
+  primary: {
+    name: 'প্রাথমিক সহকারী শিক্ষক নিয়োগ', short: 'প্রাথমিক', long: 'সরকারি প্রাথমিক বিদ্যালয়, ২০১৮–২০২৬ (সঙ্গে ২০১২ পদ্মা)', sub: 'প্রাথমিক সহকারী শিক্ষক নিয়োগ', total: 1595, subj: PRIMARY_SUBJ,
+    neg: 0.25, sec: 60, kind: 'প্রাথমিক নিয়োগ পরীক্ষা', kindIn: 'প্রাথমিক নিয়োগ পরীক্ষার সেটে', rangeIn: '২০১৮–২০২৬ সালের প্রাথমিক সহকারী শিক্ষক নিয়োগ পরীক্ষায়', label: (b) => (BANK && BANK.exams[b] ? BANK.exams[b].name : bn(b)),
+    practiceN: [10, 20, 50], mockN: [40, 80], hasSub: false, pdfName: 'Nibondhon-Prostuti-Primary-Study-Guide.pdf',
+    heroH: 'প্রাথমিক শিক্ষক নিয়োগের প্রস্তুতি শুরু হোক বিগত বছরের প্রশ্ন দিয়ে।',
+    heroP: 'প্রাথমিক সহকারী শিক্ষক নিয়োগে একই টপিক থেকে প্রশ্ন ঘুরে ফিরে আসে। ২০১৮ থেকে ২০২৬ সালের',
+  },
 };
-const PLAT_ORDER = ['bcs', 'college', 'school', 'school2'];
+const PLAT_ORDER = ['bcs', 'college', 'school', 'school2', 'primary'];
 const PID = PLATS[new URLSearchParams(location.search).get('p')] ? new URLSearchParams(location.search).get('p') : null;
 const P = PID ? PLATS[PID] : null;
 
@@ -45,7 +54,7 @@ const SITE = 'নিবন্ধন প্রস্তুতি (পরীক্
 let EXAM_N = 0;
 const LETTERS = ['ক', 'খ', 'গ', 'ঘ'];
 const NEG_MARK = P ? P.neg : 0.25;
-const SEC_PER_Q = 36;          // BCS: ২০০ প্রশ্ন = ২ ঘণ্টা; NTRCA: ১০০ প্রশ্ন = ১ ঘণ্টা
+const SEC_PER_Q = (P && P.sec) || 36;  // প্রাথমিক: ৮০ প্রশ্ন = ৮০ মিনিট; BCS: ২০০ প্রশ্ন = ২ ঘণ্টা; NTRCA: ১০০ প্রশ্ন = ১ ঘণ্টা
 const WEAK = 0.6, STRONG = 0.8, MIN_TRY = 3;
 const MAKER = 'সিয়াম শাহরিয়ার';
 const WA_NUMBER = '8801717247651';     // ভুল রিপোর্ট ও যোগাযোগ
@@ -66,8 +75,11 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 const ORD = { 1: 'ম', 2: 'য়', 3: 'য়', 4: 'র্থ', 5: 'ম', 6: 'ষ্ঠ', 7: 'ম', 8: 'ম', 9: 'ম', 10: 'ম' };
 const ord = (b) => `${bn(b)}${b <= 10 && b !== 10 ? ORD[b] : 'তম'}`;
 const bcsLabel = (b) => P.label(b);
-const fmt = (s) => esc(s).replace(/&lt;(\/?)(sup|sub|b|i|u|br)&gt;/g, '<$1$2>');
-const plain = (s) => String(s ?? '').replace(/<[^>]+>/g, '');
+const yrLabel = (b) => (P.short ? P.label(b) : ord(b));   // নোটের "কোন কোন পরীক্ষায়" লাইনে
+const yrTail = (b) => (P.short ? '' : ` <small class="muted">(${bn(BANK.exams[b].date.slice(0, 4))})</small>`);   // প্রাথমিকের নামেই সাল আছে
+const FRAC = /\{\{((?:(?!\{\{|\}\}).)+?)\/\/((?:(?!\{\{|\}\}).)+?)\}\}/g;   // {{লব//হর}} (প্রাথমিকের গণিত)
+const fmt = (s) => { let t = esc(s).replace(/&lt;(\/?)(sup|sub|b|i|u|br)&gt;/g, '<$1$2>'), p; do { p = t; t = t.replace(FRAC, '<span class="fr"><span>$1</span><span>$2</span></span>'); } while (t !== p); return t; };
+const plain = (s) => String(s ?? '').replace(FRAC, '($1)/($2)').replace(/<[^>]+>/g, '');
 function fmtTime(sec) { const m = Math.floor(sec / 60), s = sec % 60; return `${bn(m)}:${bn(String(s).padStart(2, '0'))}`; }
 
 /* ---------- ১-৪-৭ রুল: ভুল প্রশ্ন ১ম দিন → ৪র্থ দিন → ৭ম দিন ----------
@@ -478,7 +490,7 @@ function viewAbility() {
 const cls = (r) => (r < WEAK ? 'bad' : r < STRONG ? 'mid' : 'ok');
 
 /* ---------- রিসোর্স (#/resource), ৬ ডিসে ২০২৬: "মুখস্থ" ট্যাবের জায়গায়। এখন শুধু তালিকা, চাপলে "শীঘ্রই আসছে";
-   পরে এখানে চার অংশের প্রশ্নব্যাংক PDF, চারটি স্টাডি গাইড আর টপিকভিত্তিক PDF বসবে। (পুরনো viewMemo কোড নিচে রাখা, কোনো রুটে নেই) */
+   পরে এখানে পাঁচ অংশের প্রশ্নব্যাংক PDF, পাঁচটি স্টাডি গাইড আর টপিকভিত্তিক PDF বসবে। (পুরনো viewMemo কোড নিচে রাখা, কোনো রুটে নেই) */
 function viewResource() {
   const order = P ? [PID, ...PLAT_ORDER.filter((k) => k !== PID)] : PLAT_ORDER;
   const item = (icon, t, sub) => `<button type="button" class="pick res-item" data-res><span>${I(icon)} ${esc(t)}<small class="muted" style="display:block">${esc(sub)}</small></span><small class="res-soon">শীঘ্রই</small></button>
@@ -489,9 +501,9 @@ function viewResource() {
   ];
   $view().innerHTML = `
   <h1>রিসোর্স</h1>
-  <p class="muted small">পড়ার জন্য দরকারি সব PDF এক জায়গায়: চার অংশের ব্যাখ্যাসহ প্রশ্নব্যাংক আর স্টাডি গাইড (প্রিমিয়াম), আর টপিক ধরে গুরুত্বপূর্ণ নোট (শীঘ্রই)।</p>
-  <section class="card"><h2>প্রশ্নব্যাংক (ব্যাখ্যাসহ)</h2><div class="list">${order.map((k) => pdfItem('archive', `${PLATS[k].name} প্রশ্নব্যাংক`, PLATS[k].long + ' · ' + bn(PLATS[k].total) + 'টি প্রশ্ন', k, 'bank')).join('')}</div></section>
-  <section class="card"><h2>স্টাডি গাইড</h2><div class="list">${order.map((k) => pdfItem('book', `${PLATS[k].name} স্টাডি গাইড`, 'বিষয় ও টপিক ধরে সাজানো নোট, ' + PLATS[k].long, k, 'guide')).join('')}</div></section>
+  <p class="muted small">পড়ার জন্য দরকারি সব PDF এক জায়গায়: পাঁচ অংশের ব্যাখ্যাসহ প্রশ্নব্যাংক আর স্টাডি গাইড (প্রিমিয়াম), আর টপিক ধরে গুরুত্বপূর্ণ নোট (শীঘ্রই)।</p>
+  <section class="card"><h2>প্রশ্নব্যাংক (ব্যাখ্যাসহ)</h2><div class="list">${order.map((k) => pdfItem('archive', `${PLATS[k].short || PLATS[k].name} প্রশ্নব্যাংক`, PLATS[k].long + ' · ' + bn(PLATS[k].total) + 'টি প্রশ্ন', k, 'bank')).join('')}</div></section>
+  <section class="card"><h2>স্টাডি গাইড</h2><div class="list">${order.map((k) => pdfItem('book', `${PLATS[k].short || PLATS[k].name} স্টাডি গাইড`, 'বিষয় ও টপিক ধরে সাজানো নোট, ' + PLATS[k].long, k, 'guide')).join('')}</div></section>
   <section class="card"><h2>টপিকভিত্তিক নোট</h2><div class="list">${topics.map(([t, s]) => item('book', t, s + ' · গুরুত্বপূর্ণ নিয়ম, তালিকা আর বিগত প্রশ্ন')).join('')}</div>
     <p class="small muted" style="margin-top:10px">আরও টপিক যুক্ত হবে।</p></section>`;
   $view().querySelectorAll('[data-res]').forEach((b) => (b.onclick = () => {
@@ -646,7 +658,7 @@ function viewPracticeSetup() {
       <button class="btn block ${setup.subOpen ? 'on' : ''}" data-yr="subject">${I('book')}বিষয়ভিত্তিক প্র্যাকটিস করুন<small>এই প্রশ্নপত্রের একটি বিষয় আলাদা করে</small></button>
       ${setup.subOpen ? `<div class="chips" style="margin:2px 0 6px">${subs.map((s) => `<button class="chip" data-yrsub="${s}">${esc(SUBJ[s])} · ${bn(pool.filter((q) => q.s === s).length)}টি</button>`).join('')}</div>` : ''}
     </div>` : '';
-    return `<button class="pick ${open ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)} <small class="muted">(${bn(BANK.exams[b].date.slice(0, 4))})</small></span><small>${bn(seenCount(pool))}/${bn(pool.length)} ${open ? '▴' : '▾'}</small></button>${panel}`;
+    return `<button class="pick ${open ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)}${yrTail(b)}</span><small>${bn(seenCount(pool))}/${bn(pool.length)} ${open ? '▴' : '▾'}</small></button>${panel}`;
   }).join('');
 
   const pool = poolFor(setup), seen = seenCount(pool);
@@ -797,15 +809,15 @@ function viewMockSetup() {
   };
   $view().innerHTML = `
   <h1>মক টেস্ট</h1>
-  <p class="muted small">যে নিবন্ধনে চাপবেন, তার নিচে তিনটি অপশন আসবে: পুরো প্রশ্নপত্র প্র্যাকটিস, বিষয়ভিত্তিক প্র্যাকটিস, অথবা আসল পরীক্ষার মতো সময় বেঁধে পরীক্ষা।</p>
+  <p class="muted small">যে ${P.short ? 'পরীক্ষায়' : 'নিবন্ধনে'} চাপবেন, তার নিচে তিনটি অপশন আসবে: পুরো প্রশ্নপত্র প্র্যাকটিস, বিষয়ভিত্তিক প্র্যাকটিস, অথবা আসল পরীক্ষার মতো সময় বেঁধে পরীক্ষা।</p>
   <div class="seg">
     <button data-by="exam" class="${mockSetup.by === 'exam' ? 'on' : ''}">পূর্ণ প্রশ্নপত্র</button>
     <button data-by="mixed" class="${mockSetup.by === 'mixed' ? 'on' : ''}">মিশ্র মডেল টেস্ট</button>
   </div>
   <section class="card">
-  ${mockSetup.by === 'exam' ? `<h2>কোন নিবন্ধন?</h2><div class="list">${exams.map((b) => {
+  ${mockSetup.by === 'exam' ? `<h2>${P.short ? 'কোন পরীক্ষা?' : 'কোন নিবন্ধন?'}</h2><div class="list">${exams.map((b) => {
     const e = BANK.exams[b], open = mockSetup.open === b;
-    return `<button class="pick ${open ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)} <small class="muted">(${bn(e.date.slice(0, 4))})</small></span><small>${bn(e.count)}টি প্রশ্ন ${open ? '▴' : '▾'}</small></button>${open ? panel(b) : ''}`;
+    return `<button class="pick ${open ? 'on' : ''}" data-b="${b}"><span>${bcsLabel(b)}${yrTail(b)}</span><small>${bn(e.count)}টি প্রশ্ন ${open ? '▴' : '▾'}</small></button>${open ? panel(b) : ''}`;
   }).join('')}</div>`
     : `<h2>কয়টি প্রশ্ন?</h2><div class="chips">${P.mockN.map((n) => `<button class="chip ${mockSetup.n === n ? 'on' : ''}" data-n="${n}">${bn(n)}টি · ${bn(n * SEC_PER_Q / 60)} মিনিট</button>`).join('')}</div>
        <p class="small muted" style="margin-top:10px">সব বিষয় থেকে, আগে আপনার না-দেখা প্রশ্ন।</p>`}
@@ -1175,7 +1187,7 @@ function noteTopicHTML(s, t, idx) {
   return `<section class="card guide-topic note-body" id="nt-${idx}">
     <div class="small muted">${esc(SUBJ[s])}</div>
     <h2>${esc(t)}</h2>
-    <p class="small muted">গত ${bn(EXAM_N)}টি ${P.kindIn} এই টপিক থেকে <b>${bn(qs.length)}টি</b> প্রশ্ন এসেছে (${years.map((b) => ord(b)).join(', ')})।</p>
+    <p class="small muted">গত ${bn(EXAM_N)}টি ${P.kindIn} এই টপিক থেকে <b>${bn(qs.length)}টি</b> প্রশ্ন এসেছে (${years.map((b) => yrLabel(b)).join(', ')})।</p>
     ${NOTES[s][t]}
     <div class="row no-print" style="margin-top:12px">
       <button class="btn" style="flex:1" data-prac="${s}|${esc(t)}">${I('pen')}এই টপিক প্র্যাকটিস</button>
@@ -1236,9 +1248,9 @@ function viewNotes(rest) {
 function viewAbout() {
   $view().innerHTML = `<section class="card">
     <h1>${BRAND} সম্পর্কে</h1>
-    <p>${BRAND} শিক্ষক নিবন্ধন (NTRCA) আর BCS প্রিলিমিনারির প্র্যাকটিস প্ল্যাটফর্ম। এখানে চারটি অংশ: BCS (৪১–৫১তম), NTRCA কলেজ, স্কুল আর স্কুল-২। এই অংশে (${P.long}) ${bn(BANK.questions.length)}টি প্রশ্ন উত্তর ও ব্যাখ্যাসহ আছে, প্রতিটি প্রশ্ন বিষয় ও টপিক অনুযায়ী সাজানো।</p>
+    <p>${BRAND} শিক্ষক নিবন্ধন (NTRCA) আর BCS প্রিলিমিনারির প্র্যাকটিস প্ল্যাটফর্ম। এখানে পাঁচটি অংশ: BCS (৪১–৫১তম), NTRCA কলেজ, স্কুল, স্কুল-২ আর প্রাথমিক সহকারী শিক্ষক নিয়োগ। এই অংশে (${P.long}) ${bn(BANK.questions.length)}টি প্রশ্ন উত্তর ও ব্যাখ্যাসহ আছে, প্রতিটি প্রশ্ন বিষয় ও টপিক অনুযায়ী সাজানো।</p>
     <p>প্রিলিতে এই টপিকগুলো থেকেই প্রশ্ন ঘুরে ফিরে আসে। তাই বিগত প্রশ্ন দিয়ে শুরু করাই সবচেয়ে কাজের।</p>
-    <p class="note">এটি পরীক্ষামূলক সংস্করণ। প্রোগ্রেস এই ডিভাইসের ব্রাউজারে থাকে, চারটি অংশের হিসাব আলাদা আলাদা। "সব মুছুন" চাপলে শুধু এই অংশের হিসাব মুছবে।</p>
+    <p class="note">এটি পরীক্ষামূলক সংস্করণ। প্রোগ্রেস এই ডিভাইসের ব্রাউজারে থাকে, পাঁচটি অংশের হিসাব আলাদা আলাদা। "সব মুছুন" চাপলে শুধু এই অংশের হিসাব মুছবে।</p>
     <p class="small muted">কোনো উত্তর বা ব্যাখ্যায় ভুল পেলে প্রশ্নের পাশের “ভুল জানান” চাপুন, অথবা নিচের WhatsApp-এ জানান।</p>
     <button class="btn" data-act="reset">আমার সব প্রোগ্রেস মুছে ফেলুন</button>
   </section>${makerHTML()}`;
@@ -1594,16 +1606,16 @@ function registerSW() {
   }
 }
 
-/* ---------- ওপরের তিন-ডট মেনু: সব অংশ + চারটি প্ল্যাটফর্ম ---------- */
+/* ---------- ওপরের তিন-ডট মেনু: সব অংশ + পাঁচটি প্ল্যাটফর্ম ---------- */
 const platUrl = (k) => (k ? `./?p=${k}#/` : './');
 function buildMenu() {
   const sub = document.getElementById('brandsub');
-  if (sub) sub.textContent = P ? P.sub : 'BCS · NTRCA কলেজ · স্কুল · স্কুল-২';
-  document.title = P ? `${BRAND}: ${P.long}` : `${BRAND}: BCS ও শিক্ষক নিবন্ধন প্র্যাকটিস`;
+  if (sub) sub.textContent = P ? P.sub : 'BCS · শিক্ষক নিবন্ধন · প্রাথমিক';
+  document.title = P ? `${BRAND}: ${P.long}` : `${BRAND}: BCS, শিক্ষক নিবন্ধন ও প্রাথমিক প্র্যাকটিস`;
   if (!P) document.body.classList.add('hub-mode');
   const box = document.getElementById('platmenu'), btn = document.getElementById('menubtn');
   if (!box || !btn) return;
-  box.innerHTML = `<a href="./" class="${!P ? 'on' : ''}">${I('home')}<span>সব অংশ<small>চারটির মোট হিসাব</small></span></a>` +
+  box.innerHTML = `<a href="./" class="${!P ? 'on' : ''}">${I('home')}<span>সব অংশ<small>পাঁচটির মোট হিসাব</small></span></a>` +
     PLAT_ORDER.map((k) => `<a href="${platUrl(k)}" class="${PID === k ? 'on' : ''}"><span class="pm-dot"></span><span>${esc(PLATS[k].name)}<small>${esc(PLATS[k].long)} · ${bn(PLATS[k].total)}টি প্রশ্ন</small></span></a>`).join('');
   const close = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); };
   btn.onclick = (e) => { e.stopPropagation(); const open = box.hidden; box.hidden = !open; btn.setAttribute('aria-expanded', String(open)); };
@@ -1644,7 +1656,7 @@ function bootHub() {
       <div class="plat-row small"><span>দেখা হয়েছে <b>${bn(s.seen)}/${bn(s.total)}</b></span><span>সঠিকের হার <b>${bn(pct(s.c, s.c + s.w))}%</b></span>${s.due ? `<span class="due">আজ রিভিশন <b>${bn(s.due)}টি</b></span>` : ''}</div>
       <div class="row" style="margin-top:12px">
         <a class="btn primary" style="flex:1" href="${platUrl(s.k)}notebook">${I('pen')}আজকের রিভিশন${s.due ? ` (${bn(s.due)})` : ''}</a>
-        <a class="btn" style="flex:1" href="${platUrl(s.k)}">${esc(p.name)} অংশে ঢুকুন</a>
+        <a class="btn" style="flex:1" href="${platUrl(s.k)}">${esc(p.short || p.name)} অংশে ঢুকুন</a>
       </div>
     </div>`;
   }).join('');
@@ -1652,9 +1664,9 @@ function bootHub() {
   <section class="card hero">
     <p class="hi">আসসালামু আলাইকুম</p>
     <h1>প্রস্তুতি শুরু হোক বিগত বছরের প্রশ্ন দিয়ে।</h1>
-    <p class="muted">BCS আর শিক্ষক নিবন্ধনের চারটি অংশ মিলিয়ে <b>${bn(total)}টি প্রশ্ন</b> ব্যাখ্যাসহ, বিষয়, টপিক আর বছর ধরে সাজানো। যে অংশে প্র্যাকটিস করবেন, সেটাতে ঢুকুন; ভেতরে শুধু সেই অংশের হিসাব দেখাবে।</p>
+    <p class="muted">BCS, শিক্ষক নিবন্ধন আর প্রাথমিক শিক্ষক নিয়োগের পাঁচটি অংশ মিলিয়ে <b>${bn(total)}টি প্রশ্ন</b> ব্যাখ্যাসহ, বিষয়, টপিক আর বছর ধরে সাজানো। যে অংশে প্র্যাকটিস করবেন, সেটাতে ঢুকুন; ভেতরে শুধু সেই অংশের হিসাব দেখাবে।</p>
     <div class="grid2">
-      <div class="stat"><b>${bn(seen)}/${bn(total)}</b><span>প্রশ্ন দেখা হয়েছে (চারটি অংশ মিলিয়ে)</span></div>
+      <div class="stat"><b>${bn(seen)}/${bn(total)}</b><span>প্রশ্ন দেখা হয়েছে (পাঁচটি অংশ মিলিয়ে)</span></div>
       <div class="stat"><b>${bn(pct(c, c + w))}%</b><span>সঠিক উত্তরের হার</span></div>
     </div>
     <div class="bar">${bar(pct(seen, total))}</div>
