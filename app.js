@@ -379,6 +379,7 @@ function viewHome() {
     </div>
     <div class="bar">${bar(pct(seen, total))}</div>
   </section>
+  ${Sess.card(PID)}
   <section class="row" style="margin-bottom:24px">
     <a class="btn primary" style="flex:1" href="#/practice">${I('pen')}প্র্যাকটিস শুরু</a>
     <a class="btn" style="flex:1" href="#/mock">${I('clock')}মক টেস্ট</a>
@@ -734,6 +735,7 @@ function startWrongPractice() {
 
 function viewQuiz() {
   if (Session.mode !== 'practice' || !Session.qs.length) { go('practice'); return; }
+  Sess.save();
   const q = Session.qs[Session.i], chosen = Session.ans[Session.i], total = Session.qs.length;
   const answered = chosen !== null;
   const fav = Store.isFav(q.id);
@@ -852,6 +854,7 @@ function viewMockSetup() {
 function stopMockTimer() { clearInterval(Session.mockTimer); Session.mockTimer = null; }
 function viewMockTest() {
   if (Session.mode !== 'mock') { go('mock'); return; }
+  Sess.save();
   const qs = Session.qs;
   $view().innerHTML = `
   <div class="timer" id="timer"><span class="small">${esc(Session.label)}</span><b id="clock"></b></div>
@@ -869,6 +872,7 @@ function viewMockTest() {
     Session.ans[i] = Session.ans[i] === k ? null : k; // আবার চাপলে উত্তর মুছে যায়
     v.querySelectorAll(`[data-i="${i}"]`).forEach((x) => x.classList.toggle('sel', Session.ans[i] === +x.dataset.k));
     document.getElementById('cnt').textContent = bn(Session.ans.filter((a) => a !== null).length);
+    Sess.save();
   }));
   bindFavButtons();
   v.querySelector('[data-act="submit"]').onclick = () => {
@@ -910,7 +914,7 @@ function finishSession() {
   Store.data.history.unshift({ mode, label, n: qs.length, c, w, s, score, date: lastResult.date });
   Store.data.history = Store.data.history.slice(0, 100);
   Store.save();
-  Session.mode = null;
+  Session.mode = null; Sess.clear();
   go('result');
 }
 function viewResult() {
@@ -1250,7 +1254,7 @@ function viewAbout() {
     <h1>${BRAND} সম্পর্কে</h1>
     <p>${BRAND} শিক্ষক নিবন্ধন (NTRCA) আর BCS প্রিলিমিনারির প্র্যাকটিস প্ল্যাটফর্ম। এখানে পাঁচটি অংশ: BCS (৪১–৫১তম), NTRCA কলেজ, স্কুল, স্কুল-২ আর প্রাথমিক সহকারী শিক্ষক নিয়োগ। এই অংশে (${P.long}) ${bn(BANK.questions.length)}টি প্রশ্ন উত্তর ও ব্যাখ্যাসহ আছে, প্রতিটি প্রশ্ন বিষয় ও টপিক অনুযায়ী সাজানো।</p>
     <p>প্রিলিতে এই টপিকগুলো থেকেই প্রশ্ন ঘুরে ফিরে আসে। তাই বিগত প্রশ্ন দিয়ে শুরু করাই সবচেয়ে কাজের।</p>
-    <p class="note">এটি পরীক্ষামূলক সংস্করণ। প্রোগ্রেস এই ডিভাইসের ব্রাউজারে থাকে, পাঁচটি অংশের হিসাব আলাদা আলাদা। "সব মুছুন" চাপলে শুধু এই অংশের হিসাব মুছবে।</p>
+    <p class="note">অগ্রগতি আপনার অ্যাকাউন্টে সেভ থাকে, পাঁচটি অংশের হিসাব আলাদা আলাদা। "সব মুছুন" চাপলে শুধু এই অংশের হিসাব মুছবে।</p>
     <p class="small muted">কোনো উত্তর বা ব্যাখ্যায় ভুল পেলে প্রশ্নের পাশের “ভুল জানান” চাপুন, অথবা নিচের WhatsApp-এ জানান।</p>
     <button class="btn" data-act="reset">আমার সব প্রোগ্রেস মুছে ফেলুন</button>
   </section>${makerHTML()}`;
@@ -1280,14 +1284,10 @@ function installHTML() {
     <div class="note small" id="installhelp" style="margin-top:12px" hidden></div>
   </section>`;
 }
-function installHelpText() {
-  if (IN_APP) return 'Facebook বা Messenger-এর ভেতর থেকে অ্যাপ ইনস্টল হয় না। ওপরের তিন-ডট মেনু থেকে “ব্রাউজারে খুলুন” (Open in Chrome) চাপুন, তারপর আবার এই বাটন চাপুন।';
-  if (IS_IOS) return 'iPhone-এ: নিচের Share বাটন চাপুন (চারকোনা থেকে ওপরে তীর বের হওয়া চিহ্ন), তারপর “Add to Home Screen”, তারপর “Add”। হোম স্ক্রিনে নিবন্ধন প্রস্তুতির আইকন চলে আসবে।';
-  return 'ব্রাউজারের ওপরের তিন-ডট মেনু (⋮) থেকে “Install app” বা “Add to Home screen” চাপুন, তারপর “Install”। হোম স্ক্রিনে নিবন্ধন প্রস্তুতির আইকন চলে আসবে।';
-}
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-install]'); if (!b) return;
   e.preventDefault();
+  if (IN_APP && !IS_IOS) { location.href = InApp.chromeUrl(); }
   if (installEvt) {
     const ev = installEvt; installEvt = null;
     ev.prompt();
@@ -1295,7 +1295,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
   const h = document.getElementById('installhelp');
-  if (h) { h.textContent = installHelpText(); h.hidden = false; }
+  if (h) { h.innerHTML = installGuide(); h.hidden = false; }
 });
 
 /* ---------- লগইন, অ্যাকাউন্ট, অ্যাডমিন (auth.js → window.RA) ---------- */
@@ -1554,7 +1554,8 @@ function viewRegister(done) {
 
 async function boot() {
   // অ্যাকাউন্ট (১৬ ডিসে ২০২৬): লগইন ছাড়া ঢোকা যায় না; শুধু পুরোনো রেজিস্ট্রেশনের ইউজার নেট ছাড়া খুললে এবারের মতো চলে
-  if (!NPA.ok() && !(Reg.ok() && !navigator.onLine)) { buildMenu(); viewAuth(() => boot()); registerSW(); return; }
+  if (InApp.needed()) { buildMenu(); viewInApp(() => boot()); return; }
+  if (!NPA.ok() && !(Reg.ok() && !navigator.onLine)) { buildMenu(); viewAuth(() => (wantInstallStep() ? viewInstallStep(() => boot()) : boot())); registerSW(); return; }
   buildMenu();
   if (!P) {
     const hub = () => (location.hash.startsWith('#/account') ? viewProfile() : NPA.locked() ? viewLocked() : bootHub());
@@ -1580,11 +1581,12 @@ async function boot() {
   try { const r = await fetch(`data/${PID}/notes.json`); if (!r.ok) throw new Error(r.status); NOTES = await r.json(); } catch (e) { NOTES = {}; NOTES_LOCKED = true; }
   window.addEventListener('hashchange', render);
   window.addEventListener('beforeunload', (e) => { if (Session.mode) { e.preventDefault(); e.returnValue = ''; } });
+  Sess.restore();
   window.RepeatApp = { Store, rerender: render };
   render();
   registerSW();
   const was = NPA.locked();
-  NPA.pull().then((ch) => { if ((ch || NPA.locked() !== was) && !Session.mode) { Store.load(); render(); } }); // অন্য ডিভাইসের পড়া, ট্রায়াল/প্রিমিয়াম বদল
+  NPA.pull().then((ch) => { if (ch || NPA.locked() !== was) { Store.load(); if (NPA.locked() || !/^#\/(quiz|mocktest)/.test(location.hash)) render(); } }); // অন্য ডিভাইসের পড়া, ট্রায়াল/প্রিমিয়াম বদল
 }
 function registerSW() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -1672,6 +1674,7 @@ function bootHub() {
     <div class="bar">${bar(pct(seen, total))}</div>
     ${due ? `<p class="small" style="margin-top:10px">আজ মোট <b>${bn(due)}টি</b> প্রশ্নের রিভিশন বাকি (অংশ ধরে নিচে দেখুন)।</p>` : ''}
   </section>
+  ${PLAT_ORDER.map((k) => Sess.card(k)).join('')}
   <section class="card pie">
     <h2>সব অংশের অগ্রগতি</h2>
     <div class="pie-in">
@@ -1681,7 +1684,7 @@ function bootHub() {
   </section>
   ${cards}
   ${installHTML()}
-  <p class="note small">এটি পরীক্ষামূলক সংস্করণ। অগ্রগতি এই ব্রাউজারেই সেভ থাকে, তাই কম্পিউটার আর মোবাইলের হিসাব আলাদা।</p>
+  <p class="note small">আপনার অগ্রগতি অ্যাকাউন্টে সেভ থাকে। অন্য ফোন বা কম্পিউটারে একই নম্বরে লগইন করলে সেখানেও পাবেন।</p>
   ${makerHTML()}`;
 }
 

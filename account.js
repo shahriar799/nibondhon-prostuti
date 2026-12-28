@@ -58,7 +58,7 @@ const NPA = {
       try { localStorage.setItem(`np.${k}.v1`, JSON.stringify(m)); } catch (e) { /* */ }
     });
   },
-  clearLocal() { PARTS.forEach((k) => { try { localStorage.removeItem(`np.${k}.v1`); } catch (e) { /* */ } }); },
+  clearLocal() { PARTS.forEach((k) => { try { localStorage.removeItem(`np.${k}.v1`); localStorage.removeItem(`np.sess.${k}`); } catch (e) { /* */ } }); },
 
   /* ---------- মিনিট গোনা: অ্যাপ সামনে থাকার সময় ---------- */
   tick() { if (this.visAt && this.s) { this.s.min = (this.s.min || 0) + (Date.now() - this.visAt) / 6e4; this.visAt = Date.now(); this.save(); } },
@@ -74,7 +74,7 @@ const NPA = {
   start(res, mobile) {
     this.s = { mobile, token: res.token, me: res.me, meAt: Date.now(), min: 0, lastPull: Date.now(), lastPush: Date.now() };
     this.save(); this.apply(res.data);
-    try { localStorage.removeItem('np.reg.v1'); } catch (e) { /* */ }
+    try { localStorage.removeItem('np.reg.v1'); localStorage.setItem('np.had', '1'); } catch (e) { /* */ }
   },
   async pull() {
     if (!this.ok() || !navigator.onLine) return;
@@ -124,6 +124,7 @@ const NPA = {
   },
 };
 NPA.load();
+if (NPA.ok()) { try { localStorage.setItem('np.had', '1'); } catch (e) { /* */ } }
 
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { NPA.push(true); NPA.visAt = 0; }
@@ -184,8 +185,10 @@ const whyText = (r) => (r.why === 'locked' ? `পরপর কয়েকবা
 function viewAuth(done, mode) {
   document.querySelectorAll('.tabs').forEach((t) => (t.hidden = true));
   const old = (typeof Reg !== 'undefined' && Reg.get()) || null;
-  mode = mode || (old ? 'signup' : 'login');
-  const kicked = sessionStorage.getItem('np.kicked'); sessionStorage.removeItem('np.kicked');
+  const kicked = sessionStorage.getItem('np.kicked');
+  // এই ফোনে আগে অ্যাকাউন্ট না থাকলে (অ্যাড থেকে আসা নতুন মানুষ) সরাসরি অ্যাকাউন্ট খোলার পাতা
+  mode = mode || (!old && (kicked || localStorage.getItem('np.had') || localStorage.getItem('np.owner')) ? 'login' : 'signup');
+  sessionStorage.removeItem('np.kicked');
   const pw = (id, label, ac) => `<label for="${id}">${label}</label>
     <div class="pwbox"><input id="${id}" type="password" autocomplete="${ac}" minlength="6" maxlength="64" required><button type="button" class="pweye" data-eye="${id}" aria-label="পাসওয়ার্ড দেখুন">দেখুন</button></div>`;
   const mobF = (v) => `<label for="am">মোবাইল নম্বর</label><input id="am" type="tel" inputmode="tel" autocomplete="tel" maxlength="16" placeholder="01XXXXXXXXX" value="${esc(v || '')}" required>`;
@@ -224,7 +227,7 @@ function viewAuth(done, mode) {
   $view().innerHTML = `<section class="card reg">
     <p class="hi">আসসালামু আলাইকুম</p>
     <h1>${mode === 'signup' ? `${esc(BRAND)}-এ স্বাগতম` : mode === 'login' ? 'লগইন' : 'পাসওয়ার্ড রিসেট'}</h1>
-    ${mode === 'signup' ? '<p class="muted">একটা অ্যাকাউন্ট খুলুন। যেকোনো ফোন বা কম্পিউটারে লগইন করলে আপনার পড়ার পুরো হিসাব পাবেন।</p>' : ''}
+    ${mode === 'signup' ? '<p class="muted">একটা অ্যাকাউন্ট খুলুন। যেকোনো ফোন বা কম্পিউটারে লগইন করলে আপনার পড়ার পুরো হিসাব পাবেন। <b>প্রথম ৭ দিন সব ফ্রি।</b></p>' : ''}
     ${body}
     <p class="small muted" style="margin-top:12px">আপনার তথ্য শুধু ${esc(BRAND)}-এর কাছে থাকবে, কারো সাথে শেয়ার করা হবে না। পাসওয়ার্ড কেউ দেখতে পায় না, নির্মাতাও না।</p>
   </section>`;
@@ -355,7 +358,11 @@ function viewProfile() {
   <section class="card">
     <button class="btn block" id="lo" type="button">${I('logout')}লগআউট</button>
     <p class="small muted" style="margin-top:8px">লগআউট করলে আপনার হিসাব অ্যাকাউন্টে সেভ হয়ে এই ডিভাইস থেকে মুছে যাবে; আবার লগইন করলে ফিরে আসবে।</p>
+    <details><summary class="small muted">সমস্যা খোঁজার লগ</summary>
+      <p class="small muted">অ্যাপ নিজে থেকে বন্ধ হলে এটা কপি করে নির্মাতাকে পাঠান। এতে প্রশ্নের উত্তর বা পাসওয়ার্ড থাকে না।</p>
+      <button class="btn block" id="logcopy" type="button">লগ কপি করুন</button><pre class="nplog">${esc(NPLog.text())}</pre></details>
   </section>`;
+  document.getElementById('logcopy').onclick = async (e) => { const b = e.currentTarget; try { await navigator.clipboard.writeText(NPLog.text()); b.textContent = 'কপি হয়েছে ✓'; } catch (x) { b.textContent = 'কপি হয়নি, নিচের লেখা চেপে ধরে কপি করুন'; } };
   bindPlanCard(v);
   document.getElementById('syncnow').onclick = async (e) => {
     const b = e.currentTarget; b.disabled = true; b.textContent = 'সেভ হচ্ছে…';

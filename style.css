@@ -483,3 +483,24 @@ body.hub-mode .homebtn { display: none; }
 .note-body .fbox-t { font-weight: 700; color: var(--accent); margin-bottom: 6px; padding-bottom: 6px; border-bottom: 1px dashed var(--line-strong); }
 .note-body .fbox > div + div { margin-top: 3px; }
 .note-body table.tb { display: block; overflow-x: auto; max-width: 100%; }
+
+/* ঢোকার পথ আর ছবিসহ ইনস্টল গাইড (২৮ ডিসে ২০২৬) */
+.btn.big { min-height: 56px; font-size: 1.15rem; font-weight: 700; }
+.reg .btn svg.i, .card.resume h2 svg.i { vertical-align: -4px; margin-right: 6px; }
+.gsteps { list-style: none; padding: 0; margin: 14px 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.gsteps.n2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 300px; margin-inline: auto; }
+.gsteps li { text-align: center; font-size: .88rem; line-height: 1.4; min-width: 0; }
+.gsteps li span { display: block; margin-top: 6px; }
+.gsteps svg { width: 100%; max-width: 130px; height: auto; }
+.g-ph { fill: var(--surface); stroke: var(--line-strong); stroke-width: 2; }
+.g-s { fill: var(--surface); stroke: var(--line-strong); stroke-width: 1.2; }
+.g-l { fill: var(--sunk); }
+.g-on { fill: var(--accent); }
+.g-d { fill: var(--ink); }
+.g-r { fill: none; stroke: var(--mark); stroke-width: 2.6; }
+.g-p { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.g-t { fill: var(--ink); font-size: 9px; text-anchor: middle; font-family: var(--font); }
+.g-t.on { fill: var(--accent-ink); font-weight: 700; }
+.g-t.xs { font-size: 7.6px; }
+.g-t.b { font-weight: 700; }
+.nplog { font-size: 11px; line-height: 1.4; max-height: 240px; overflow: auto; background: var(--sunk); border-radius: 10px; padding: 10px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
