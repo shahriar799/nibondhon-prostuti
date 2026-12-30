@@ -157,6 +157,7 @@ function mergePart(a, b) {
   });
   o.box = bx; o.mastered = ms;
   o.memo = { ...(a.memo || {}), ...(b.memo || {}) }; o.memo2 = { ...(a.memo2 || {}), ...(b.memo2 || {}) };
+  if (a.hx || b.hx) o.hx = { ...(b.hx || {}), ...(a.hx || {}) };   // পুরোনো পরীক্ষার ভুল প্রশ্নের তালিকা
   o.fav = [...new Set([...(a.fav || []), ...(b.fav || [])])];
   const seen = new Set(), hist = [];
   [...(a.history || []), ...(b.history || [])].forEach((h) => { const s = JSON.stringify(h); if (!seen.has(s)) { seen.add(s); hist.push(h); } });

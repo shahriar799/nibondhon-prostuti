@@ -182,6 +182,45 @@ const Store = {
   },
 };
 
+/* ---------- ইতিহাসের প্রতিটি পরীক্ষার ভুল/স্কিপ প্রশ্ন (৩০ ডিসে ২০২৬) ----------
+   নতুন এন্ট্রি: h.x = ভুল প্রশ্নের id, h.k = স্কিপ করা id।
+   পুরোনো এন্ট্রিতে id ছিল না; attempts-এর শেষ উত্তরের সময় দেখে যতটা নিশ্চিত জানা যায়, একবার বের করে data.hx[date]-এ রাখা হয়।
+   (এন্ট্রি নিজে বদলানো যাবে না: সিঙ্ক পুরো এন্ট্রি মিলিয়ে ডুপ্লিকেট ধরে।) */
+function recoverHist() {
+  const d = Store.data, hist = d.history, hx = d.hx || (d.hx = {});
+  let changed = false;
+  hist.forEach((h, i) => {
+    if (h.x || hx[h.date]) return;
+    const from = hist[i + 1] ? hist[i + 1].date : 0;
+    const last = (q) => (d.attempts[q.id] || {}).last || 0;
+    let pool = BANK.questions.filter((q) => q.a != null), paper = null;
+    for (const b of Object.keys(BANK.exams).map(Number)) {
+      const lab = bcsLabel(b);
+      if (h.label === `${lab} প্রশ্নপত্র` || h.label === `${lab} প্রশ্নপত্র (প্র্যাকটিস)`) paper = examQs(b);
+      else if (h.label.startsWith(`${lab}: `)) paper = examQs(b).filter((q) => `${lab}: ${SUBJ[q.s]}` === h.label);
+      if (paper) break;
+    }
+    if (paper) pool = paper.slice(0, h.n).filter((q) => q.a != null);
+    else { const p = pool.filter((q) => SUBJ[q.s] === h.label || q.t === h.label); if (p.length) pool = p; }
+    const inWin = (q) => last(q) > from && last(q) <= h.date;
+    const x = pool.filter((q) => inWin(q) && d.attempts[q.id].ok === false).sort((a, b) => last(b) - last(a)).slice(0, h.w);
+    // স্কিপ শুধু পুরো প্রশ্নপত্রে নিশ্চিত জানা যায়: তালিকায় ছিল, অথচ এই পরীক্ষায় বা পরে উত্তর দেওয়া হয়নি
+    const k = paper ? pool.filter((q) => !inWin(q) && last(q) <= h.date).slice(0, h.s) : [];
+    hx[h.date] = { x: x.map((q) => q.id), k: k.map((q) => q.id) };
+    changed = true;
+  });
+  if (changed) Store.save(true);
+}
+function histMissed(h) {
+  const e = h.x ? h : (Store.data.hx || {})[h.date] || {};
+  return [...(e.x || []), ...(e.k || [])].map((id) => BY_ID[id]).filter(Boolean);
+}
+const MISS_TAIL = ' (ভুল ও স্কিপ)';
+function histRowHTML(h, i) {
+  const n = histMissed(h).length;
+  return `<tr><td>${esc(h.label)}<div class="small muted">${new Date(h.date).toLocaleDateString('bn-BD')} · ${h.mode === 'mock' ? 'মক টেস্ট' : 'প্র্যাকটিস'}</div>${n ? `<button class="btn histbtn" data-miss="${i}">${I('pen')}ভুল/স্কিপ প্র্যাকটিস (${bn(n)})</button>` : ''}</td><td class="num">${bn(h.c)}/${bn(h.n)}${h.mode === 'mock' ? `<div class="small muted">নম্বর ${bn(h.score)}</div>` : ''}</td></tr>`;
+}
+
 /* ---------- প্রশ্ন বাছাই: আগে না-দেখা, তারপর ভুলগুলো ---------- */
 function pickQuestions(pool, n) {
   const att = Store.data.attempts;
@@ -911,7 +950,8 @@ function finishSession() {
   });
   const score = c - (mode === 'mock' ? w * NEG_MARK : 0);
   lastResult = { mode, label, qs, ans, c, w, s, score, bySub, secs: Math.round((Date.now() - Session.start) / 1000), date: Date.now() };
-  Store.data.history.unshift({ mode, label, n: qs.length, c, w, s, score, date: lastResult.date });
+  const ids = (f) => qs.filter((q, i) => q.a != null && f(ans[i], q)).map((q) => q.id);
+  Store.data.history.unshift({ mode, label, n: qs.length, c, w, s, score, date: lastResult.date, x: ids((k, q) => k !== null && k !== q.a), k: ids((k) => k === null) });
   Store.data.history = Store.data.history.slice(0, 100);
   Store.save();
   Session.mode = null; Sess.clear();
@@ -1075,6 +1115,7 @@ function viewNotebook() {
   const dueToday = dueList().slice(0, DAILY_MAX);
   const wrong = dueToday.filter((q) => !isSkip(q)), skipped = dueToday.filter(isSkip);
   const fav = Store.data.fav.map((id) => BY_ID[id]).filter(Boolean);
+  recoverHist();
   const hist = Store.data.history;
   const list = nbTab === 'wrong' ? wrong : nbTab === 'skip' ? skipped : fav;
   $view().innerHTML = `
@@ -1088,7 +1129,7 @@ function viewNotebook() {
   ${nbTab !== 'hist' ? reviewCardHTML() : ''}
   ${nbTab !== 'hist' ? ruleHowHTML() : ''}
   <a class="btn block" href="#/guide" style="margin-bottom:16px">${I('archive')}বিগত প্রশ্ন সংকলন</a>
-  ${nbTab === 'hist' ? `<section class="card">${hist.length ? `<table><thead><tr><th>পরীক্ষা</th><th class="num">ফল</th></tr></thead><tbody>${hist.map((h) => `<tr><td>${esc(h.label)}<div class="small muted">${new Date(h.date).toLocaleDateString('bn-BD')} · ${h.mode === 'mock' ? 'মক টেস্ট' : 'প্র্যাকটিস'}</div></td><td class="num">${bn(h.c)}/${bn(h.n)}${h.mode === 'mock' ? `<div class="small muted">নম্বর ${bn(h.score)}</div>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">এখনো কোনো পরীক্ষা দেননি।</p>'}</section>`
+  ${nbTab === 'hist' ? `<section class="card">${hist.length ? `<table><thead><tr><th>পরীক্ষা</th><th class="num">ফল</th></tr></thead><tbody>${hist.map(histRowHTML).join('')}</tbody></table>${hist.some((h) => histMissed(h).length < h.w + h.s) ? '<p class="small muted" style="margin:12px 8px 0">এই সুবিধা চালুর আগের কিছু পরীক্ষার সব ভুল প্রশ্ন আলাদা করে জমা ছিল না, তাই সেখানে সংখ্যা কম বা বোতাম নেই। এখন থেকে প্রতিটি পরীক্ষার সব ভুল আর স্কিপ থাকবে।</p>' : ''}` : '<p class="empty">এখনো কোনো পরীক্ষা দেননি।</p>'}</section>`
     : `<section class="card">
       ${list.length ? `<button class="btn block" data-act="practice" style="margin-bottom:8px">সবগুলো এখনই প্র্যাকটিস করুন</button><p class="small muted" style="margin:0 0 4px">এখানেই উত্তর দিন। উত্তরের পর ব্যাখ্যা খোলা থাকবে; পড়া শেষে “পরের ধাপে যান” চাপুন।</p>${list.map((q) => nbQuizItem(q)).join('')}`
         : `<p class="empty">${nbTab === 'wrong' ? 'আজকের ভুলগুলোর রিভিশন শেষ। পরের দিনগুলোর হিসাব ওপরের কার্ডে।' : nbTab === 'skip' ? 'আজ স্কিপ করা কোনো প্রশ্নের রিভিশন বাকি নেই। মক টেস্টে উত্তর না দেওয়া প্রশ্ন এখানে আসে।' : 'প্রশ্নের পাশের তারা চিহ্ন চাপলে এখানে জমা থাকবে — যেগুলো আন্দাজে মিলেছে বা আবার পড়তে চান।'}</p>`}
@@ -1097,6 +1138,7 @@ function viewNotebook() {
   const v = $view();
   bindReview(); bindReset(); bindNbQuiz();
   v.querySelectorAll('[data-tab]').forEach((b) => (b.onclick = () => { nbTab = b.dataset.tab; viewNotebook(); }));
+  v.querySelectorAll('[data-miss]').forEach((b) => (b.onclick = () => { const h = hist[+b.dataset.miss]; startPractice(histMissed(h), h.label.replace(MISS_TAIL, '') + MISS_TAIL); }));
   const p = v.querySelector('[data-act="practice"]');
   if (p) p.onclick = () => startPractice(shuffle(list).slice(0, 50), nbTab === 'wrong' ? 'আমার ভুল প্রশ্ন' : nbTab === 'skip' ? 'স্কিপ করা প্রশ্ন' : 'ফেভারিট প্রশ্ন');
 }
@@ -1581,12 +1623,12 @@ async function boot() {
   try { const r = await fetch(`data/${PID}/notes.json`); if (!r.ok) throw new Error(r.status); NOTES = await r.json(); } catch (e) { NOTES = {}; NOTES_LOCKED = true; }
   window.addEventListener('hashchange', render);
   window.addEventListener('beforeunload', (e) => { if (Session.mode) { e.preventDefault(); e.returnValue = ''; } });
-  Sess.restore();
+  Sess.restore(); recoverHist();
   window.RepeatApp = { Store, rerender: render };
   render();
   registerSW();
   const was = NPA.locked();
-  NPA.pull().then((ch) => { if (ch || NPA.locked() !== was) { Store.load(); if (NPA.locked() || !/^#\/(quiz|mocktest)/.test(location.hash)) render(); } }); // অন্য ডিভাইসের পড়া, ট্রায়াল/প্রিমিয়াম বদল
+  NPA.pull().then((ch) => { if (ch || NPA.locked() !== was) { Store.load(); recoverHist(); if (NPA.locked() || !/^#\/(quiz|mocktest)/.test(location.hash)) render(); } }); // অন্য ডিভাইসের পড়া, ট্রায়াল/প্রিমিয়াম বদল
 }
 function registerSW() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
@@ -1656,9 +1698,9 @@ function bootHub() {
       <p class="small muted" style="margin:2px 0 10px">${esc(p.long)}</p>
       <div class="bar">${bar(pct(s.seen, s.total))}</div>
       <div class="plat-row small"><span>দেখা হয়েছে <b>${bn(s.seen)}/${bn(s.total)}</b></span><span>সঠিকের হার <b>${bn(pct(s.c, s.c + s.w))}%</b></span>${s.due ? `<span class="due">আজ রিভিশন <b>${bn(s.due)}টি</b></span>` : ''}</div>
-      <div class="row" style="margin-top:12px">
-        <a class="btn primary" style="flex:1" href="${platUrl(s.k)}notebook">${I('pen')}আজকের রিভিশন${s.due ? ` (${bn(s.due)})` : ''}</a>
-        <a class="btn" style="flex:1" href="${platUrl(s.k)}">${esc(p.short || p.name)} অংশে ঢুকুন</a>
+      <div class="plat-acts">
+        <a class="btn primary" href="${platUrl(s.k)}notebook">আজকের রিভিশন</a>
+        <a class="btn" href="${platUrl(s.k)}">${esc(p.short || p.name)} অংশে ঢুকুন</a>
       </div>
     </div>`;
   }).join('');
