@@ -193,6 +193,8 @@ main { width: 100%; max-width: 760px; margin: 0 auto; padding: 20px 20px 24px; o
 .exp p { margin-bottom: 8px; overflow-wrap: anywhere; }
 .exp img { background: var(--surface); border-radius: 8px; padding: 4px; margin-top: 8px; display: block; max-width: min(100%, 440px); }
 .qimg img { max-width: min(100%, 520px); display: block; }
+.qimg:has(img[src$=".svg"]) { background: #fff; }
+.qimg img[src$=".svg"] { margin: 0 auto; }
 .rel { margin-top: 12px; }
 .rel details { border: 1px solid var(--line); border-radius: var(--r-box); padding: 8px 12px; margin-top: 8px; }
 .rel summary { cursor: pointer; }
@@ -479,6 +481,8 @@ body.hub-mode .homebtn { display: none; }
 .prof-stats b { white-space: nowrap; font-size: clamp(.85rem, 3.9vw, 1rem); }
 
 /* প্রাথমিক সহকারী শিক্ষক নিয়োগ (২৮ ডিসে ২০২৬): ভগ্নাংশ আর নোটের ভেতর সমাধানের বাক্স */
+.rd { position: relative; display: inline-block; }
+.rd::after { content: ""; position: absolute; left: 50%; top: .22em; width: .17em; height: .17em; margin-left: -.085em; border-radius: 50%; background: currentColor; }
 .fr { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; font-size: .84em; line-height: 1.25; margin: 0 2px; }
 .fr > span:first-child { border-bottom: 1px solid currentColor; padding: 0 3px; }
 .fr > span:last-child { padding: 0 3px; }

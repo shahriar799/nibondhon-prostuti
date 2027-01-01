@@ -6,13 +6,18 @@ const BCS_SUBJ = ['BL', 'BS', 'EL', 'EX', 'BD', 'IN', 'GE', 'SC', 'IT', 'MA', 'M
 const PRIMARY_SUBJ = ['BL', 'BS', 'EL', 'EX', 'MA', 'BD', 'IN', 'PE', 'SC', 'GE', 'IT'];
 const NTRCA_SUBJ = ['BN', 'EN', 'MA', 'GK'];
 const ntrcaLabel = (b) => `${ord(b)} নিবন্ধন`;
+/* BCS-এ দুই ভাগের PDF আর স্টাডি নোট আলাদা (১ জানু ২০২৭): ৪১–৫১তম (notes.json) আর ৩১–৪০তম (notes3140.json) */
+const RANGES = [
+  { k: '41-51', name: '৪১–৫১তম', bn: '৪১তম–৫১তম', has: (b) => b > 40, total: 1800 },
+  { k: '31-40', name: '৩১–৪০তম', bn: '৩১তম–৪০তম', has: (b) => b <= 40, total: 1500, file: 'notes3140.json' },
+];
 const PLATS = {
   bcs: {
-    name: 'BCS', long: 'BCS প্রিলিমিনারি, ৪১তম–৫১তম (৫১তম বিশেষ)', sub: 'BCS প্রিলি · ৪১তম–৫১তম', total: 1800, subj: BCS_SUBJ,
-    neg: 0.5, kind: 'BCS প্রিলি', kindIn: 'BCS প্রিলিতে', rangeIn: '৪১তম–৫১তম BCS প্রিলিতে', label: (b) => (b === 51 ? '৫১তম বিশেষ BCS' : `${bn(b)}তম BCS`),
+    name: 'BCS', long: 'BCS প্রিলিমিনারি, ৩১তম–৫১তম', sub: 'BCS প্রিলি · ৩১তম–৫১তম', total: 3300, subj: BCS_SUBJ,
+    neg: 0.5, kind: 'BCS প্রিলি', kindIn: 'BCS প্রিলিতে', rangeIn: '৩১তম–৫১তম BCS প্রিলিতে', ranges: RANGES, label: (b) => (b === 51 ? '৫১তম বিশেষ BCS' : `${bn(b)}তম BCS`),
     practiceN: [10, 30, 50], mockN: [50, 100, 200], hasSub: true, pdfName: 'Nibondhon-Prostuti-BCS-Study-Guide.pdf',
     heroH: 'BCS-এর প্রস্তুতি শুরু হোক বিগত বছরের প্রশ্ন দিয়ে।',
-    heroP: '১ম থেকে ২০তম, যে গ্রেডের চাকরিই হোক, প্রস্তুতির প্রথম ধাপ BCS-এর প্রশ্ন সমাধান। ৪১–৫১তম BCS প্রিলির',
+    heroP: '১ম থেকে ২০তম, যে গ্রেডের চাকরিই হোক, প্রস্তুতির প্রথম ধাপ BCS-এর প্রশ্ন সমাধান। ৩১–৫১তম BCS প্রিলির',
   },
   college: {
     name: 'কলেজ', long: 'NTRCA কলেজ পর্যায়, ৬ষ্ঠ–১৮তম', sub: 'NTRCA · কলেজ পর্যায়', total: 1300, subj: NTRCA_SUBJ,
@@ -78,7 +83,7 @@ const bcsLabel = (b) => P.label(b);
 const yrLabel = (b) => (P.short ? P.label(b) : ord(b));   // নোটের "কোন কোন পরীক্ষায়" লাইনে
 const yrTail = (b) => (P.short ? '' : ` <small class="muted">(${bn(BANK.exams[b].date.slice(0, 4))})</small>`);   // প্রাথমিকের নামেই সাল আছে
 const FRAC = /\{\{((?:(?!\{\{|\}\}).)+?)\/\/((?:(?!\{\{|\}\}).)+?)\}\}/g;   // {{লব//হর}} (প্রাথমিকের গণিত)
-const fmt = (s) => { let t = esc(s).replace(/&lt;(\/?)(sup|sub|b|i|u|br)&gt;/g, '<$1$2>'), p; do { p = t; t = t.replace(FRAC, '<span class="fr"><span>$1</span><span>$2</span></span>'); } while (t !== p); return t; };
+const fmt = (s) => { let t = esc(s).replace(/&lt;(\/?)(sup|sub|b|i|u|br)&gt;/g, '<$1$2>'), p; do { p = t; t = t.replace(FRAC, '<span class="fr"><span>$1</span><span>$2</span></span>'); } while (t !== p); return t.replace(/([0-9০-৯])\u0307/g, '<span class="rd">$1</span>'); };
 const plain = (s) => String(s ?? '').replace(FRAC, '($1)/($2)').replace(/<[^>]+>/g, '');
 function fmtTime(sec) { const m = Math.floor(sec / 60), s = sec % 60; return `${bn(m)}:${bn(String(s).padStart(2, '0'))}`; }
 
@@ -321,7 +326,11 @@ function makerHTML() {
 let NOTES = {};
 /* লাইভ সাইটে notes.json নেই (GitHub-এ তোলা হয় না), তাই নোট লক থাকে; শুধু নিজের কম্পিউটারের কপিতে খোলে */
 let NOTES_LOCKED = false;
-const hasNote = (s, t) => NOTES_LOCKED || !!(NOTES[s] && NOTES[s][t]);
+const NOTE_SETS = {};                    // BCS: { '41-51': {...}, '31-40': {...} }; অন্য অংশে ফাঁকা
+const rangeOf = (q) => (P && P.ranges ? P.ranges.find((r) => r.has(q.b)).k : '');
+const notesIn = (k) => (k && NOTE_SETS[k]) || NOTES;
+const hasNote = (s, t, k = '') => { const N = notesIn(k); return NOTES_LOCKED || !!(N[s] && N[s][t]); };
+const noteUrl = (s, t, k = '') => `#/notes/${k ? k + '/' : ''}${s}/${encodeURIComponent(t)}`;
 const readySubjects = () => (NOTES_LOCKED ? SUBJ_ORDER.slice() : SUBJ_ORDER.filter((s) => NOTES[s] && Object.keys(NOTES[s]).length));
 const allTopics = () => [...new Set(BANK.questions.map((q) => q.s + '|' + q.t))].length;
 function lockedNotesHTML() {
@@ -362,9 +371,9 @@ function relatedHTML(q) {
   const exams = Object.keys(BANK.exams).map(Number).sort((a, b) => b - a);
   const hit = exams.filter((b) => by[b]), miss = exams.filter((b) => !by[b]);
   const chips = hit.map((b) => `<span class="yr"><b>${bcsLabel(b)}</b><small>${bn(by[b])}টি</small></span>`).join('');
-  const sub = q.u && q.u !== q.t ? `<p class="small">এর মধ্যে “${esc(q.u)}” থেকে <b class="hl">${bn(subtopicCount(q))}টি</b>।</p>` : '';
+  const sub = q.u && q.u !== q.t ? `<p class="small">এর মধ্যে ${P.ranges ? '৪১–৫১তমে ' : ''}“${esc(q.u)}” থেকে <b class="hl">${bn(subtopicCount(q))}টি</b>।</p>` : '';
   const locked = typeof NOTES_LOCKED !== 'undefined' && NOTES_LOCKED;
-  const noteLink = hasNote(q.s, q.t) ? `<a class="btn block" style="margin:10px 0 4px" href="#/notes/${q.s}/${encodeURIComponent(q.t)}" target="_blank" rel="noopener">${I('book')}“${esc(q.t)}” টপিকের স্টাডি নোট পড়ুন${locked ? ' (পেইড)' : ''}</a>` : '';
+  const noteLink = hasNote(q.s, q.t, rangeOf(q)) ? `<a class="btn block" style="margin:10px 0 4px" href="${noteUrl(q.s, q.t, rangeOf(q))}" target="_blank" rel="noopener">${I('book')}“${esc(q.t)}” টপিকের স্টাডি নোট পড়ুন${locked ? ' (পেইড)' : ''}</a>` : '';
   return `<div class="rel proof">
     <h3>এই টপিক কতবার এসেছে?</h3>
     <p>“${esc(q.t)}” টপিক থেকে ${bn(exams.length)}টি ${EXAM_KIND}র মধ্যে <b class="hl">${bn(hit.length)}টিতে</b>, মোট <b class="hl">${bn(qs.length)}টি</b> প্রশ্ন এসেছে:</p>
@@ -539,11 +548,14 @@ function viewResource() {
     ['সমাস', 'বাংলা'], ['কারক ও বিভক্তি', 'বাংলা'], ['সন্ধি', 'বাংলা'], ['বানান ও শুদ্ধ শব্দ', 'বাংলা'],
     ['Synonym ও Antonym', 'English'], ['Right Form of Verbs', 'English'], ['শতকরা, লাভ-ক্ষতি ও সুদ', 'গণিত'], ['সাম্প্রতিক সাধারণ জ্ঞান', 'সাধারণ জ্ঞান'],
   ];
+  // BCS-এর দুই ভাগের আলাদা PDF, অন্য অংশে একটাই
+  const rows = (icon, label, sub, kind) => order.flatMap((k) => { const p = PLATS[k], nm = p.short || p.name;
+    return p.ranges ? p.ranges.map((r) => pdfItem(icon, `${nm} ${label} · ${r.name}`, sub('BCS প্রিলিমিনারি, ' + r.bn, r.total), k, kind, r.k)) : [pdfItem(icon, `${nm} ${label}`, sub(p.long, p.total), k, kind)]; }).join('');
   $view().innerHTML = `
   <h1>রিসোর্স</h1>
   <p class="muted small">পড়ার জন্য দরকারি সব PDF এক জায়গায়: পাঁচ অংশের ব্যাখ্যাসহ প্রশ্নব্যাংক আর স্টাডি গাইড (প্রিমিয়াম), আর টপিক ধরে গুরুত্বপূর্ণ নোট (শীঘ্রই)।</p>
-  <section class="card"><h2>প্রশ্নব্যাংক (ব্যাখ্যাসহ)</h2><div class="list">${order.map((k) => pdfItem('archive', `${PLATS[k].short || PLATS[k].name} প্রশ্নব্যাংক`, PLATS[k].long + ' · ' + bn(PLATS[k].total) + 'টি প্রশ্ন', k, 'bank')).join('')}</div></section>
-  <section class="card"><h2>স্টাডি গাইড</h2><div class="list">${order.map((k) => pdfItem('book', `${PLATS[k].short || PLATS[k].name} স্টাডি গাইড`, 'বিষয় ও টপিক ধরে সাজানো নোট, ' + PLATS[k].long, k, 'guide')).join('')}</div></section>
+  <section class="card"><h2>প্রশ্নব্যাংক (ব্যাখ্যাসহ)</h2><div class="list">${rows('archive', 'প্রশ্নব্যাংক', (l, n) => `${l} · ${bn(n)}টি প্রশ্ন`, 'bank')}</div></section>
+  <section class="card"><h2>স্টাডি গাইড</h2><div class="list">${rows('book', 'স্টাডি গাইড', (l) => 'বিষয় ও টপিক ধরে সাজানো নোট, ' + l, 'guide')}</div></section>
   <section class="card"><h2>টপিকভিত্তিক নোট</h2><div class="list">${topics.map(([t, s]) => item('book', t, s + ' · গুরুত্বপূর্ণ নিয়ম, তালিকা আর বিগত প্রশ্ন')).join('')}</div>
     <p class="small muted" style="margin-top:10px">আরও টপিক যুক্ত হবে।</p></section>`;
   $view().querySelectorAll('[data-res]').forEach((b) => (b.onclick = () => {
@@ -554,8 +566,8 @@ function viewResource() {
   bindPdfItems();
 }
 /* প্রিমিয়াম PDF (১৬ ডিসে ২০২৬): সার্ভার শুধু Approve পাওয়া ইউজারকে Drive-এর লিংক দেয় */
-function pdfItem(icon, t, sub, part, kind) {
-  return `<button type="button" class="pick res-item" data-pdf="${part}|${kind}"><span>${I(icon)} ${esc(t)}<small class="muted" style="display:block">${esc(sub)}</small></span><small class="res-soon">প্রিমিয়াম</small></button>
+function pdfItem(icon, t, sub, part, kind, range = '') {
+  return `<button type="button" class="pick res-item" data-pdf="${part}|${kind}|${range}"><span>${I(icon)} ${esc(t)}<small class="muted" style="display:block">${esc(sub)}</small></span><small class="res-soon">প্রিমিয়াম</small></button>
     <div class="note small res-note res-pdf" hidden></div>`;
 }
 async function bindPdfItems() {
@@ -563,7 +575,9 @@ async function bindPdfItems() {
   const premium = NPA.plan().kind === 'premium';
   // তালিকা ফোনে মনে থাকে (np.pdfs), তাই পাতা খুললেই আসে; পেছনে সার্ভার থেকে নতুন করে মিলিয়ে নেয়
   const fill = (files, loading) => items.forEach((b) => {
-    const [part, kind] = b.dataset.pdf.split('|'), f = (files || []).find((x) => x.part === part && x.kind === kind), box = b.nextElementSibling;
+    const [part, kind, range] = b.dataset.pdf.split('|');
+    const old = (x) => /(৩১|31)\D{0,6}(৪০|40)/.test(x.name || '');   // ফাইলের নামে ৩১-৪০ থাকলে সেই ভাগের, নইলে ৪১–৫১তমের
+    const f = (files || []).find((x) => x.part === part && x.kind === kind && (!range || old(x) === (range === '31-40'))), box = b.nextElementSibling;
     b.querySelector('.res-soon').textContent = !premium ? 'প্রিমিয়াম' : f ? 'PDF' : loading ? '…' : 'শীঘ্রই';
     box.innerHTML = !premium ? `এই PDF শুধু প্রিমিয়াম ইউজারদের জন্য। <a href="#/account">প্রিমিয়াম নিন</a> (একবার কিনলে সারাজীবন)।`
       : !f ? (loading ? 'লোড হচ্ছে…' : 'এই PDF শীঘ্রই যুক্ত হবে।')
@@ -986,7 +1000,7 @@ function viewResult() {
   </section>
   ${(() => {
     if (!wrongIds.length) return '';
-    const withNote = [...new Set(wrongIds.map((id) => BY_ID[id]).filter((q) => hasNote(q.s, q.t)).map((q) => q.s + '|' + q.t))];
+    const withNote = [...new Set(wrongIds.map((id) => BY_ID[id]).filter((q) => hasNote(q.s, q.t, rangeOf(q))).map((q) => q.s + '|' + q.t))];
     return withNote.length
       ? `<section class="card"><h2>ভুল হওয়া টপিকের স্টাডি নোট</h2><p class="small muted">এই সেশনে যে ${bn(withNote.length)}টি টপিকে ভুল হয়েছে, সেগুলোর নিয়ম আর মূল কথা।</p><a class="btn primary block" href="#/notes/mine">নোট পড়ুন</a></section>`
       : `<p class="note small" style="margin-bottom:16px">যে টপিকগুলোতে ভুল হয়েছে, সেগুলোর <b>স্টাডি নোট</b> শীঘ্রই এখানে পাবেন।</p>`;
@@ -1191,7 +1205,7 @@ function viewGuide() {
     return `<section class="card guide-topic"><h2>${esc(t)}</h2>
       <p class="small muted">${esc(SUBJ[s])} · ${bn(EXAM_N)}টি ${P.kindIn} এই টপিক থেকে <b>${bn(qs.length)}টি</b> প্রশ্ন${mine ? ` · আপনার সঠিকের হার ${bn(pct(ok, mine))}%` : ''}</p>
       ${qs.map((q) => {
-        const head = P.hasSub && q.u !== lastSub ? `<h3 style="margin-top:12px">▸ ${esc(q.u)}</h3>` : ''; lastSub = q.u;
+        const head = P.hasSub && q.u !== lastSub && q.u !== q.t ? `<h3 style="margin-top:12px">▸ ${esc(q.u)}</h3>` : ''; lastSub = q.u;
         const wasWrong = att[q.id] && att[q.id].ok === false;
         return `${head}<div class="guide-q"><div class="small muted">${bcsLabel(q.b)} · প্রশ্ন ${bn(q.n)}${wasWrong ? ' · <b style="color:var(--bad)">আপনি ভুল করেছিলেন</b>' : ''}</div>
           <div><b>${fmt(q.q || 'চিত্রভিত্তিক প্রশ্ন')}</b></div>${qImgHTML(q)}
@@ -1217,24 +1231,27 @@ function viewGuide() {
 }
 
 /* ---------- স্টাডি নোট পেজ: #/notes (মাস্টার), #/notes/BL, #/notes/BL/টপিক, #/notes/mine (ব্যক্তিগত) ---------- */
-let notesSubj = null;
+let notesSubj = null, notesRange = '';
 function myWeakNoteTopics() {
   const att = Store.data.attempts, seen = new Map();
   const { weak } = topicStats();
-  weak.forEach((m) => { if (hasNote(m.s, m.t)) seen.set(m.s + '|' + m.t, { s: m.s, t: m.t }); });
-  BANK.questions.forEach((q) => {
-    if (att[q.id] && att[q.id].ok === false && hasNote(q.s, q.t)) seen.set(q.s + '|' + q.t, { s: q.s, t: q.t });
+  const isWeak = new Set(weak.map((m) => m.s + '|' + m.t));
+  BANK.questions.forEach((q) => {       // যে ভাগের প্রশ্নে ভুল, সেই ভাগের নোট
+    const a = att[q.id], k = rangeOf(q);
+    if (a && (a.ok === false || (a.w && isWeak.has(q.s + '|' + q.t))) && hasNote(q.s, q.t, k)) seen.set(`${q.s}|${q.t}|${k}`, { s: q.s, t: q.t, k });
   });
   return [...seen.values()].sort((a, b) => SUBJ_ORDER.indexOf(a.s) - SUBJ_ORDER.indexOf(b.s));
 }
-function noteTopicHTML(s, t, idx) {
-  const qs = BANK.questions.filter((q) => q.s === s && q.t === t);
+function noteTopicHTML(s, t, idx, k = '') {
+  const rg = k && P.ranges.find((r) => r.k === k);
+  const qs = BANK.questions.filter((q) => q.s === s && q.t === t && (!rg || rg.has(q.b)));
+  const nEx = rg ? Object.keys(BANK.exams).filter((b) => rg.has(+b)).length : EXAM_N;
   const years = [...new Set(qs.map((q) => q.b))].sort((a, b) => a - b);
   return `<section class="card guide-topic note-body" id="nt-${idx}">
-    <div class="small muted">${esc(SUBJ[s])}</div>
+    <div class="small muted">${esc(SUBJ[s])}${rg ? ` · ${rg.name} BCS` : ''}</div>
     <h2>${esc(t)}</h2>
-    <p class="small muted">গত ${bn(EXAM_N)}টি ${P.kindIn} এই টপিক থেকে <b>${bn(qs.length)}টি</b> প্রশ্ন এসেছে (${years.map((b) => yrLabel(b)).join(', ')})।</p>
-    ${NOTES[s][t]}
+    <p class="small muted">${rg ? rg.name + 'ের' : 'গত'} ${bn(nEx)}টি ${P.kindIn} এই টপিক থেকে <b>${bn(qs.length)}টি</b> প্রশ্ন এসেছে (${years.map((b) => yrLabel(b)).join(', ')})।</p>
+    ${notesIn(k)[s][t]}
     <div class="row no-print" style="margin-top:12px">
       <button class="btn" style="flex:1" data-prac="${s}|${esc(t)}">${I('pen')}এই টপিক প্র্যাকটিস</button>
       <a class="btn" style="flex:1" href="#/guide">${I('archive')}বিগত প্রশ্ন সংকলন</a>
@@ -1244,35 +1261,42 @@ function noteTopicHTML(s, t, idx) {
 function viewNotes(rest) {
   if (NOTES_LOCKED) { $view().innerHTML = lockedNotesHTML(); return; }
   const ready = readySubjects();
+  if (P.ranges) {
+    const r = P.ranges.find((x) => x.k === rest[0]);
+    if (r) { notesRange = r.k; rest = rest.slice(1); } else if (!notesRange || (rest[0] && rest[0] !== 'mine')) notesRange = P.ranges[0].k;
+  }
+  const N = notesIn(notesRange), base = notesRange ? `notes/${notesRange}` : 'notes';
   const mode = rest[0] === 'mine' ? 'mine' : 'master';
-  if (rest[0] && rest[0] !== 'mine' && NOTES[rest[0]]) notesSubj = rest[0];
+  if (rest[0] && rest[0] !== 'mine' && N[rest[0]]) notesSubj = rest[0];
   if (!notesSubj || !ready.includes(notesSubj)) notesSubj = ready[0] || null;
   const focus = rest[1] ? decodeURIComponent(rest[1]) : null;
   let topics = [];
   if (mode === 'mine') topics = myWeakNoteTopics();
-  else if (notesSubj) topics = Object.keys(NOTES[notesSubj]).map((t) => ({ s: notesSubj, t }));
+  else if (notesSubj) topics = Object.keys(N[notesSubj]).map((t) => ({ s: notesSubj, t, k: notesRange }));
   const title = mode === 'mine' ? 'আমার দুর্বল টপিকের স্টাডি নোট' : `স্টাডি নোট — ${notesSubj ? SUBJ[notesSubj] : ''}`;
-  const index = topics.length > 1 ? `<section class="card no-print"><h3>সূচিপত্র</h3><ol class="toc">${topics.map((x, i) => `<li><a href="#" data-jump="${i}">${esc(x.t)}</a>${mode === 'mine' ? ` <small class="muted">· ${esc(SUBJ[x.s])}</small>` : ''}</li>`).join('')}</ol></section>` : '';
+  const index = topics.length > 1 ? `<section class="card no-print"><h3>সূচিপত্র</h3><ol class="toc">${topics.map((x, i) => `<li><a href="#" data-jump="${i}">${esc(x.t)}</a>${mode === 'mine' ? ` <small class="muted">· ${esc(SUBJ[x.s])}${x.k ? ` · ${P.ranges.find((r) => r.k === x.k).name}` : ''}</small>` : ''}</li>`).join('')}</ol></section>` : '';
   $view().innerHTML = `
   <div class="no-print">
     <h1>স্টাডি নোট</h1>
-    <p class="muted small">প্রতিটা টপিকের নিয়ম, চেনার উপায় আর গুরুত্বপূর্ণ উদাহরণ সংক্ষেপে। ${P.rangeIn} যা যা এসেছে, তার সবকিছু এখানে আছে।</p>
+    <p class="muted small">প্রতিটা টপিকের নিয়ম, চেনার উপায় আর গুরুত্বপূর্ণ উদাহরণ সংক্ষেপে। ${notesRange && mode === 'master' ? P.ranges.find((r) => r.k === notesRange).bn + ' BCS প্রিলিতে' : P.rangeIn} যা যা এসেছে, তার সবকিছু এখানে আছে।</p>
     <div class="seg">
       <button data-nm="master" class="${mode === 'master' ? 'on' : ''}">পুরো নোট</button>
       <button data-nm="mine" class="${mode === 'mine' ? 'on' : ''}">আমার দুর্বল টপিক</button>
     </div>
+    ${P.ranges && mode === 'master' ? `<div class="seg">${P.ranges.map((r) => `<button data-nr="${r.k}" class="${notesRange === r.k ? 'on' : ''}">${r.name}</button>`).join('')}</div>` : ''}
     ${mode === 'master' ? `<div class="chips scroll" id="subjrow" style="margin-bottom:12px">${SUBJ_ORDER.map((s) => ready.includes(s)
       ? `<button class="chip ${notesSubj === s ? 'on' : ''}" data-ns="${s}">${esc(SUBJ[s])}</button>`
       : `<button class="chip" disabled title="শীঘ্রই আসছে">${esc(SUBJ[s])} · শীঘ্রই</button>`).join('')}</div>` : ''}
     ${topics.length && !PDF_LOCK ? `<button class="btn primary block" data-act="print" style="margin-bottom:8px">${I('down')}${mode === 'mine' ? 'এই নোট' : 'এই বিষয়ের নোট'} PDF করুন</button>` : ''}
-    ${ready.length === SUBJ_ORDER.length ? GUIDE_BTN.replace('margin-top:8px', 'margin-bottom:14px') : ''}
+    ${notesRange === '31-40' ? `<a class="btn block" style="margin-bottom:14px" href="#/resource">${I('down')}পূর্ণ স্টাডি গাইড PDF</a>` : ready.length === SUBJ_ORDER.length ? GUIDE_BTN.replace('margin-top:8px', 'margin-bottom:14px') : ''}
   </div>
   <div class="only-print"><h1>${BRAND} — ${esc(title)}</h1><p>${new Date().toLocaleDateString('bn-BD')} · ${SITE}</p></div>
-  ${topics.length ? index + topics.map((x, i) => noteTopicHTML(x.s, x.t, i)).join('')
+  ${topics.length ? index + topics.map((x, i) => noteTopicHTML(x.s, x.t, i, x.k)).join('')
     : `<p class="card empty">${mode === 'mine' ? 'এখনো কোনো দুর্বল টপিক পাওয়া যায়নি, অথবা আপনার ভুল টপিকগুলোর নোট এখনো তৈরি হয়নি। কিছু প্র্যাকটিস করুন, অথবা “পুরো নোট” দেখুন।' : 'স্টাডি নোট শীঘ্রই আসছে।'}</p>`}`;
   const v = $view();
-  v.querySelectorAll('[data-nm]').forEach((b) => (b.onclick = () => go(b.dataset.nm === 'mine' ? 'notes/mine' : 'notes')));
-  v.querySelectorAll('[data-ns]').forEach((b) => (b.onclick = () => go('notes/' + b.dataset.ns)));
+  v.querySelectorAll('[data-nm]').forEach((b) => (b.onclick = () => go(b.dataset.nm === 'mine' ? 'notes/mine' : base)));
+  v.querySelectorAll('[data-ns]').forEach((b) => (b.onclick = () => go(`${base}/${b.dataset.ns}`)));
+  v.querySelectorAll('[data-nr]').forEach((b) => (b.onclick = () => go(`notes/${b.dataset.nr}${notesSubj ? '/' + notesSubj : ''}`)));
   v.querySelectorAll('[data-jump]').forEach((a) => (a.onclick = (e) => { e.preventDefault(); document.getElementById('nt-' + a.dataset.jump).scrollIntoView({ behavior: 'smooth' }); }));
   v.querySelectorAll('[data-prac]').forEach((b) => (b.onclick = () => {
     const [s, t] = b.dataset.prac.split('|');
@@ -1294,7 +1318,7 @@ function viewNotes(rest) {
 function viewAbout() {
   $view().innerHTML = `<section class="card">
     <h1>${BRAND} সম্পর্কে</h1>
-    <p>${BRAND} শিক্ষক নিবন্ধন (NTRCA) আর BCS প্রিলিমিনারির প্র্যাকটিস প্ল্যাটফর্ম। এখানে পাঁচটি অংশ: BCS (৪১–৫১তম), NTRCA কলেজ, স্কুল, স্কুল-২ আর প্রাথমিক সহকারী শিক্ষক নিয়োগ। এই অংশে (${P.long}) ${bn(BANK.questions.length)}টি প্রশ্ন উত্তর ও ব্যাখ্যাসহ আছে, প্রতিটি প্রশ্ন বিষয় ও টপিক অনুযায়ী সাজানো।</p>
+    <p>${BRAND} শিক্ষক নিবন্ধন (NTRCA) আর BCS প্রিলিমিনারির প্র্যাকটিস প্ল্যাটফর্ম। এখানে পাঁচটি অংশ: BCS (৩১–৫১তম), NTRCA কলেজ, স্কুল, স্কুল-২ আর প্রাথমিক সহকারী শিক্ষক নিয়োগ। এই অংশে (${P.long}) ${bn(BANK.questions.length)}টি প্রশ্ন উত্তর ও ব্যাখ্যাসহ আছে, প্রতিটি প্রশ্ন বিষয় ও টপিক অনুযায়ী সাজানো।</p>
     <p>প্রিলিতে এই টপিকগুলো থেকেই প্রশ্ন ঘুরে ফিরে আসে। তাই বিগত প্রশ্ন দিয়ে শুরু করাই সবচেয়ে কাজের।</p>
     <p class="note">অগ্রগতি আপনার অ্যাকাউন্টে সেভ থাকে, পাঁচটি অংশের হিসাব আলাদা আলাদা। "সব মুছুন" চাপলে শুধু এই অংশের হিসাব মুছবে।</p>
     <p class="small muted">কোনো উত্তর বা ব্যাখ্যায় ভুল পেলে প্রশ্নের পাশের “ভুল জানান” চাপুন, অথবা নিচের WhatsApp-এ জানান।</p>
@@ -1621,6 +1645,10 @@ async function boot() {
   const lastExam = Math.max(...Object.keys(BANK.exams).map(Number));
   setup.b = lastExam; mockSetup.b = lastExam;
   try { const r = await fetch(`data/${PID}/notes.json`); if (!r.ok) throw new Error(r.status); NOTES = await r.json(); } catch (e) { NOTES = {}; NOTES_LOCKED = true; }
+  for (const r of P.ranges || []) {
+    NOTE_SETS[r.k] = r.file ? {} : NOTES;
+    if (r.file) { try { const x = await fetch(`data/${PID}/${r.file}`); if (x.ok) NOTE_SETS[r.k] = await x.json(); } catch (e) { /* */ } }
+  }
   window.addEventListener('hashchange', render);
   window.addEventListener('beforeunload', (e) => { if (Session.mode) { e.preventDefault(); e.returnValue = ''; } });
   Sess.restore(); recoverHist();
